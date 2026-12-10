@@ -1,0 +1,6 @@
+category,product_name,description,image_url,sku,pack_label,price_usd,stock_on_hand,safety_stock,publish
+Rice,Sona Masoori Rice,Premium everyday rice,,RICE-SONA-5KG,5 kg,12.99,50,5,yes
+Rice,Sona Masoori Rice,Premium everyday rice,,RICE-SONA-10KG,10 kg,23.99,30,3,yes
+Spices,Turmeric Powder,"Bright, fresh ground turmeric",,SPC-TURM-200G,200 g,3.49,100,10,yes
+Snacks,Murukku,,,SNK-MURU-200G,200 g,2.99,40,5,yes
+Dal & Pulses,Toor Dal,Unpolished pigeon peas,,DAL-TOOR-1KG,1 kg,4.79,60,8,yes

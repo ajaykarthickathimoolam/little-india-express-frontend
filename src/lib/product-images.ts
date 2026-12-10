@@ -1,0 +1,17 @@
+const GALLERY: { match: RegExp; src: string }[] = [
+  { match: /basmati|rice|grain|atta|flour/i, src: "/images/rice.jpg" },
+  { match: /dal|lentil|toor|moong|chana/i, src: "/images/lentils.jpg" },
+  { match: /chili|chilli|pepper|turmeric|masala|spice|sugar|suger/i, src: "/images/chili.jpg" },
+  { match: /cardamom|cinnamon|clove/i, src: "/images/cardamom.jpg" },
+  { match: /paneer|dairy|ghee|yogurt/i, src: "/images/paneer.jpg" },
+  { match: /pickle|mango|peanut|snack/i, src: "/images/pickle.jpg" },
+  { match: /chai|tea|drink/i, src: "/images/chai.jpg" },
+];
+
+export function productPhoto(name: string, imageUrl?: string | null, category?: string | null) {
+  if (imageUrl) {
+    return imageUrl;
+  }
+  const haystack = `${name} ${category ?? ""}`;
+  return GALLERY.find((item) => item.match.test(haystack))?.src ?? "/images/spices.jpg";
+}
