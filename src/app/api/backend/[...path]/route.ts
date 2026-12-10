@@ -17,10 +17,11 @@ const HOP_BY_HOP = new Set([
 ]);
 
 function backendBaseUrl(): string {
-  const raw = process.env.BACKEND_URL?.trim();
-  if (!raw) {
-    throw new Error("BACKEND_URL is not set");
-  }
+  const raw =
+    process.env.BACKEND_URL?.trim() ||
+    (process.env.NODE_ENV === "production"
+      ? "https://little-india-express-backend.onrender.com"
+      : "http://localhost:8080");
   return raw.replace(/\/$/, "");
 }
 
