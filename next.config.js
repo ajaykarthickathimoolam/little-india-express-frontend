@@ -1,13 +1,7 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  async rewrites() {
-    return [
-      {
-        source: "/api/backend/:path*",
-        destination: `${process.env.BACKEND_URL ?? "http://localhost:8080"}/api/:path*`,
-      },
-    ];
-  },
+  // API proxy lives in src/app/api/backend/[...path]/route.ts
+  // so BACKEND_URL is read at runtime (not only at build time).
 };
 
 module.exports = nextConfig;
