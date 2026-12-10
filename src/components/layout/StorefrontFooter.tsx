@@ -5,7 +5,7 @@ export function StorefrontFooter() {
   return (
     <footer>
       <section id="story" className="bg-primary text-on-primary">
-        <div className="mx-auto grid max-w-6xl gap-10 px-5 py-16 sm:px-8 md:grid-cols-3">
+        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:gap-10 sm:px-8 sm:py-16 md:grid-cols-3">
           {[
             {
               n: "01",
@@ -32,10 +32,10 @@ export function StorefrontFooter() {
         </div>
       </section>
       <div className="border-t border-outline bg-surface-card">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-6 sm:px-8">
-          <BrandMark />
+        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8">
+          <BrandMark compact />
           <p className="font-body text-body-sm text-muted">Fresh finds, warm service, and a little more masala.</p>
-          <div className="flex items-center gap-4">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <Link href="/orders" className="font-label text-label-md text-muted hover:text-primary">
               Orders
             </Link>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useMemo, useState, useEffect } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { canAccessAdminPath, isAdminSession, isDeliverySession } from "@/lib/admin-session";
 import { clearSession, readSession, type Session } from "@/lib/session";
@@ -17,8 +17,6 @@ const groups = [
     links: [
       { href: "/admin/products", label: "Products", icon: "inventory_2" },
       { href: "/admin/categories", label: "Categories", icon: "category" },
-      { href: "/admin/import", label: "Import", icon: "upload_file" },
-      { href: "/admin/inventory", label: "Inventory", icon: "warehouse" },
     ],
   },
   {
@@ -27,35 +25,19 @@ const groups = [
       { href: "/admin/orders", label: "Orders", icon: "receipt_long" },
       { href: "/admin/fulfilment", label: "Fulfilment", icon: "package_2" },
       { href: "/admin/delivery", label: "Delivery", icon: "local_shipping" },
-      { href: "/admin/notifications", label: "Notifications", icon: "mail" },
-    ],
-  },
-  {
-    label: "Finance",
-    links: [
-      { href: "/admin/payments", label: "Payments", icon: "payments" },
-      { href: "/admin/cod", label: "COD & Cash", icon: "account_balance_wallet" },
-      { href: "/admin/reports", label: "Reports", icon: "monitoring" },
-    ],
-  },
-  {
-    label: "Access",
-    links: [
-      { href: "/admin/customers", label: "Customers", icon: "group" },
-      { href: "/admin/staff", label: "Staff & roles", icon: "badge" },
-      { href: "/admin/audit", label: "Audit", icon: "history" },
     ],
   },
 ];
 
-export function AdminSidebar() {
+function NavBody({
+  session,
+  onNavigate,
+}: {
+  session: Session | null;
+  onNavigate?: () => void;
+}) {
   const pathname = usePathname();
   const router = useRouter();
-  const [session, setSession] = useState<Session | null>(null);
-
-  useEffect(() => {
-    setSession(readSession());
-  }, []);
 
   const visibleGroups = useMemo(() => {
     if (isAdminSession(session)) {
@@ -74,6 +56,7 @@ export function AdminSidebar() {
 
   function onSignOut() {
     clearSession();
+    onNavigate?.();
     router.replace("/admin/login");
   }
 
@@ -81,7 +64,7 @@ export function AdminSidebar() {
   const workspaceLabel = isDeliverySession(session) && !isAdminSession(session) ? "Delivery workspace" : "Owner workspace";
 
   return (
-    <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-outline/70 bg-surface-card p-5 lg:flex">
+    <>
       <div className="flex flex-col gap-8">
         <div>
           <BrandMark href={homeHref} />
@@ -98,6 +81,7 @@ export function AdminSidebar() {
                     key={link.href}
                     href={link.href}
                     aria-current={active ? "page" : undefined}
+                    onClick={onNavigate}
                     className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-label text-label-md ${
                       active ? "bg-primary text-on-primary" : "text-on-surface/80 hover:bg-surface"
                     }`}
@@ -114,13 +98,51 @@ export function AdminSidebar() {
         </nav>
       </div>
       <div className="flex flex-col gap-1">
-        <Link href="/" className="rounded-xl px-3 py-2 font-label text-label-md text-primary hover:bg-surface">
+        <Link href="/" onClick={onNavigate} className="rounded-xl px-3 py-2 font-label text-label-md text-primary hover:bg-surface">
           ← Back to shop
         </Link>
         <button type="button" onClick={onSignOut} className="rounded-xl px-3 py-2 text-left font-label text-label-md text-on-surface hover:bg-surface">
           Sign out
         </button>
       </div>
-    </aside>
+    </>
+  );
+}
+
+export function AdminSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boolean; onClose?: () => void }) {
+  const [session, setSession] = useState<Session | null>(null);
+
+  useEffect(() => {
+    setSession(readSession());
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) {
+      return;
+    }
+    function onKey(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        onClose?.();
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [mobileOpen, onClose]);
+
+  return (
+    <>
+      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-outline/70 bg-surface-card p-5 lg:flex">
+        <NavBody session={session} />
+      </aside>
+
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
+          <button type="button" className="absolute inset-0 bg-on-surface/40" aria-label="Close menu" onClick={onClose} />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(18rem,88vw)] flex-col justify-between border-r border-outline/70 bg-surface-card p-5 shadow-xl">
+            <NavBody session={session} onNavigate={onClose} />
+          </aside>
+        </div>
+      )}
+    </>
   );
 }
