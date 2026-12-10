@@ -1,22 +1,27 @@
 "use client";
 
-import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { AdminSidebar } from "@/components/layout/AdminSidebar";
 import {
   adminHomeFor,
   canAccessAdminPath,
   canAccessAdminWorkspace,
-  isAdminSession,
 } from "@/lib/admin-session";
+import { BrandMark } from "@/components/ui/BrandMark";
 import { readSession } from "@/lib/session";
 
 export function AdminChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [allowed, setAllowed] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   const isLogin = pathname === "/admin/login";
+
+  useEffect(() => {
+    setMenuOpen(false);
+  }, [pathname]);
 
   useEffect(() => {
     if (isLogin) {
@@ -51,23 +56,26 @@ export function AdminChrome({ children }: { children: React.ReactNode }) {
 
   const session = readSession();
   const homeHref = adminHomeFor(session);
-  const mobileSecondary = isAdminSession(session)
-    ? { href: "/admin/products", label: "Products" }
-    : { href: "/admin/delivery", label: "Delivery" };
 
   return (
     <div className="admin-shell flex min-h-screen bg-surface">
-      <AdminSidebar />
+      <AdminSidebar mobileOpen={menuOpen} onClose={closeMenu} />
       <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between border-b border-outline/70 bg-surface-card px-5 py-3 lg:hidden">
-          <Link href={homeHref} className="font-headline text-title-md text-primary">
-            Little India Express
-          </Link>
-          <Link href={mobileSecondary.href} className="font-label text-label-md text-primary">
-            {mobileSecondary.label}
-          </Link>
+        <div className="flex items-center justify-between gap-3 border-b border-outline/70 bg-surface-card px-4 py-3 lg:hidden">
+          <BrandMark href={homeHref} compact />
+          <button
+            type="button"
+            className="rounded-full p-2 text-on-surface hover:bg-surface"
+            aria-expanded={menuOpen}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            <span className="material-symbols-outlined text-title-lg" aria-hidden="true">
+              {menuOpen ? "close" : "menu"}
+            </span>
+          </button>
         </div>
-        <main className="flex-1 px-5 py-8 sm:px-8 lg:px-10">{children}</main>
+        <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 sm:py-8 lg:px-10">{children}</main>
       </div>
     </div>
   );

@@ -458,7 +458,7 @@ function AuthGate({
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-surface px-5 py-12 sm:px-10">
+      <section className="flex items-center justify-center bg-surface px-4 py-10 sm:px-10 sm:py-12">
         <div className="w-full max-w-md">
           <div className="grid min-h-[7.5rem]">
             <div className={`auth-copy-enter col-start-1 row-start-1 ${tab === "signin" ? "is-on" : "is-off"}`}>

@@ -159,7 +159,10 @@ export function GroceryCatalogue({
           />
         </label>
         {categories.length > 0 && (
-          <nav aria-label="Categories" className="flex flex-wrap gap-2">
+          <nav
+            aria-label="Categories"
+            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+          >
             <CategoryChip label="All" active={selected === null} onClick={() => setSelected(null)} />
             {categories.map((category) => (
               <CategoryChip
@@ -306,7 +309,7 @@ function CategoryChip({ label, active, onClick }: { label: string; active: boole
       type="button"
       onClick={onClick}
       aria-pressed={active}
-      className={`rounded-full px-4 py-2 font-label text-label-md transition ${
+      className={`shrink-0 rounded-full px-4 py-2 font-label text-label-md transition ${
         active ? "bg-primary text-on-primary" : "border border-outline bg-surface-card text-on-surface hover:border-primary"
       }`}
     >
