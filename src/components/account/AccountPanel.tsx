@@ -443,8 +443,8 @@ function AuthGate({
       <section className="relative hidden overflow-hidden bg-primary lg:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/images/hero-spices.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/50 to-primary/20" />
-        <div className="relative flex h-full flex-col justify-end px-12 pb-16">
+        <div className="brand-photo-wash-up absolute inset-0" />
+        <div className="relative flex h-full flex-col justify-end px-12 pb-16 xl:px-14">
           <p className="eyebrow text-gold">Little India Express</p>
           <h1 className="mt-4 max-w-md font-display text-display-lg-mobile text-on-primary lg:text-[44px] lg:leading-tight">
             Your pantry,
@@ -458,7 +458,7 @@ function AuthGate({
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-surface px-4 py-10 sm:px-10 sm:py-12">
+      <section className="flex items-center justify-center bg-surface px-6 py-10 sm:px-12 sm:py-12">
         <div className="w-full max-w-md">
           <div className="grid min-h-[7.5rem]">
             <div className={`auth-copy-enter col-start-1 row-start-1 ${tab === "signin" ? "is-on" : "is-off"}`}>

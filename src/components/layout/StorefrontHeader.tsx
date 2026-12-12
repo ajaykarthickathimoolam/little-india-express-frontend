@@ -70,8 +70,10 @@ export function StorefrontHeader() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-outline/60 bg-surface-card/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-3 sm:gap-4 sm:px-8 sm:py-3.5">
-        <BrandMark compact />
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:gap-4 sm:px-8 sm:py-3">
+        <div className="min-w-0 shrink">
+          <BrandMark compact />
+        </div>
         <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
           {links.map((link) => {
             const active = isActive(pathname, link.match);

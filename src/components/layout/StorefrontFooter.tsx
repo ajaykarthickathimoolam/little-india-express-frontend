@@ -4,7 +4,7 @@ import { BrandMark } from "@/components/ui/BrandMark";
 export function StorefrontFooter() {
   return (
     <footer>
-      <section id="story" className="bg-primary text-on-primary">
+      <section id="story" className="brand-panel text-on-primary">
         <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:gap-10 sm:px-8 sm:py-16 md:grid-cols-3">
           {[
             {

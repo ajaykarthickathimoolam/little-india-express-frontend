@@ -43,38 +43,40 @@ export function AdminLoginPanel({ nextPath = null }: { nextPath?: string | null 
   }
 
   return (
-    <div className="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+    <div className="grid min-h-screen lg:grid-cols-2">
       <section className="relative hidden overflow-hidden bg-primary lg:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/images/hero-spices.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-gradient-to-t from-primary via-primary/70 to-primary/30" />
-        <div className="relative flex h-full flex-col justify-between p-10 text-on-primary">
-          <BrandMark href="/" light />
-          <div>
+        <div className="brand-photo-wash-up absolute inset-0" />
+        <div className="relative flex h-full flex-col justify-between gap-10 p-10 xl:p-14">
+          <div className="self-start">
+            <BrandMark href="/" light />
+          </div>
+          <div className="max-w-md text-on-primary">
             <p className="font-label text-label-sm uppercase tracking-[0.18em] text-gold">Store workspace</p>
-            <h1 className="mt-4 max-w-md font-headline text-headline-lg text-on-primary">Sign in to run the store.</h1>
-            <p className="mt-3 max-w-sm font-body text-body-lg text-on-primary/85">
+            <h1 className="mt-4 font-headline text-headline-lg text-on-primary">Sign in to run the store.</h1>
+            <p className="mt-3 font-body text-body-lg text-on-primary/85">
               Owners manage the full shop here. Delivery staff only see their delivery queue.
             </p>
           </div>
         </div>
       </section>
 
-      <section className="flex items-center justify-center bg-surface px-5 py-12 sm:px-10">
+      <section className="flex items-center justify-center bg-surface px-6 py-12 sm:px-12 lg:px-16">
         <div className="w-full max-w-md">
           <div className="lg:hidden">
             <BrandMark href="/" />
           </div>
           <p className="eyebrow mt-8 lg:mt-0">Workspace sign in</p>
           <h2 className="mt-2 font-headline text-headline-lg text-primary">Welcome back</h2>
-          <p className="mt-2 font-body text-body-lg text-on-surface">Use your staff email to open the workspace.</p>
+          <p className="mt-2 font-body text-body-lg text-muted">Use your staff email to open the workspace.</p>
 
-          <form onSubmit={onSubmit} className="mt-8 flex flex-col gap-4">
-            <label className="flex flex-col gap-1">
+          <form onSubmit={onSubmit} className="mt-8 flex w-full flex-col gap-5">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface">Email address</span>
               <input name="email" type="email" defaultValue="admin@littleindiaexpress.local" required className="field" />
             </label>
-            <label className="flex flex-col gap-1">
+            <label className="flex flex-col gap-1.5">
               <span className="font-label text-label-md text-on-surface">Password</span>
               <input name="password" type="password" autoComplete="current-password" required className="field" />
             </label>
@@ -83,7 +85,7 @@ export function AdminLoginPanel({ nextPath = null }: { nextPath?: string | null 
                 {error}
               </p>
             )}
-            <button type="submit" disabled={pending} className="btn-primary">
+            <button type="submit" disabled={pending} className="btn-primary w-full">
               {pending ? "Signing in…" : "Sign in"}
               <span aria-hidden="true">→</span>
             </button>
@@ -92,7 +94,7 @@ export function AdminLoginPanel({ nextPath = null }: { nextPath?: string | null 
           <p className="mt-6 font-body text-body-sm text-muted">
             Local admin password is LocalAdmin1. It is only for this development database.
           </p>
-          <p className="mt-4 font-body text-body-md">
+          <p className="mt-4">
             <Link href="/" className="font-label text-label-md text-primary hover:underline">
               ← Back to shop
             </Link>

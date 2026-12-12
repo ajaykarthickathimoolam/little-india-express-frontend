@@ -17,6 +17,10 @@ const sans = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Little India Express",
   description: "Neighborhood Indian groceries, delivered.",
+  icons: {
+    icon: "/brand/logo.jpg",
+    apple: "/brand/logo.jpg",
+  },
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
