@@ -2,9 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
 body {
   background: #fff8f0;
   color: #1a1c19;
+  font-family: var(--font-sans);
 }
 
 .material-symbols-outlined {
