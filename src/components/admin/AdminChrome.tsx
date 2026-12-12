@@ -58,10 +58,10 @@ export function AdminChrome({ children }: { children: React.ReactNode }) {
   const homeHref = adminHomeFor(session);
 
   return (
-    <div className="admin-shell flex min-h-screen bg-surface">
+    <div className="admin-shell flex h-dvh max-h-dvh overflow-hidden bg-surface">
       <AdminSidebar mobileOpen={menuOpen} onClose={closeMenu} />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div className="flex items-center justify-between gap-3 border-b border-outline/70 bg-surface-card px-4 py-3 lg:hidden">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 bg-surface-card px-4 py-3 lg:hidden">
           <BrandMark href={homeHref} compact />
           <button
             type="button"
@@ -75,7 +75,9 @@ export function AdminChrome({ children }: { children: React.ReactNode }) {
             </span>
           </button>
         </div>
-        <main className="flex-1 overflow-x-hidden px-4 py-6 sm:px-8 sm:py-8 lg:px-10">{children}</main>
+        <main className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
+          {children}
+        </main>
       </div>
     </div>
   );

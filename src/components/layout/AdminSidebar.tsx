@@ -17,6 +17,7 @@ const groups = [
     links: [
       { href: "/admin/products", label: "Products", icon: "inventory_2" },
       { href: "/admin/categories", label: "Categories", icon: "category" },
+      { href: "/admin/inventory", label: "Inventory", icon: "warehouse" },
     ],
   },
   {
@@ -25,6 +26,23 @@ const groups = [
       { href: "/admin/orders", label: "Orders", icon: "receipt_long" },
       { href: "/admin/fulfilment", label: "Fulfilment", icon: "package_2" },
       { href: "/admin/delivery", label: "Delivery", icon: "local_shipping" },
+    ],
+  },
+  {
+    label: "Finance",
+    links: [
+      { href: "/admin/payments", label: "Payments", icon: "payments" },
+      { href: "/admin/cod", label: "COD & Cash", icon: "account_balance_wallet" },
+      { href: "/admin/reports", label: "Reports", icon: "monitoring" },
+    ],
+  },
+  {
+    label: "Access",
+    links: [
+      { href: "/admin/customers", label: "Customers", icon: "group" },
+      { href: "/admin/staff", label: "Staff & roles", icon: "manage_accounts" },
+      { href: "/admin/notifications", label: "Notifications", icon: "notifications" },
+      { href: "/admin/audit", label: "Audit", icon: "policy" },
     ],
   },
 ];
@@ -75,7 +93,10 @@ function NavBody({
             <div key={group.label} className="flex flex-col gap-1">
               <span className="px-3 font-label text-label-sm uppercase tracking-[0.12em] text-muted">{group.label}</span>
               {group.links.map((link) => {
-                const active = pathname === link.href;
+                const active =
+                  link.href === "/admin"
+                    ? pathname === "/admin"
+                    : pathname === link.href || pathname.startsWith(`${link.href}/`);
                 return (
                   <Link
                     key={link.href}
@@ -131,7 +152,7 @@ export function AdminSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boo
 
   return (
     <>
-      <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-outline/70 bg-surface-card p-5 lg:flex">
+      <aside className="hidden h-full w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-outline/70 bg-surface-card p-5 lg:flex">
         <NavBody session={session} />
       </aside>
 
