@@ -555,12 +555,19 @@ export type FulfilmentSummary = {
   pickedCount: number;
 };
 
+export type DeliveryDriver = {
+  userId: string;
+  email: string;
+  displayName: string;
+};
+
 export type Delivery = {
   deliveryId: string;
   orderId: string;
   orderNumber: string;
   fulfilmentId: string;
   status: string;
+  driverUserId: string | null;
   driverName: string | null;
   failureReason: string | null;
   paymentMethod: string | null;
@@ -591,6 +598,7 @@ export type DeliverySummary = {
   orderId: string;
   orderNumber: string;
   status: string;
+  driverUserId: string | null;
   driverName: string | null;
   recipientName: string;
   city: string;
@@ -656,22 +664,29 @@ export function createDelivery(fulfilmentId: string) {
   return request<Delivery>(`/v1/admin/deliveries/fulfilments/${fulfilmentId}`, { method: "POST" });
 }
 
-export function listDeliveries(status?: string, limit = 200) {
+export function listDeliveries(status?: string, limit = 200, driverUserId?: string) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (status) {
     params.set("status", status);
   }
+  if (driverUserId) {
+    params.set("driverUserId", driverUserId);
+  }
   return request<DeliverySummary[]>(`/v1/admin/deliveries?${params}`);
+}
+
+export function listDeliveryDrivers() {
+  return request<DeliveryDriver[]>("/v1/admin/deliveries/drivers");
 }
 
 export function getDelivery(deliveryId: string) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}`);
 }
 
-export function assignDelivery(deliveryId: string, driverName: string) {
+export function assignDelivery(deliveryId: string, driverUserId: string) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}/assign`, {
     method: "POST",
-    body: JSON.stringify({ driverName }),
+    body: JSON.stringify({ driverUserId }),
   });
 }
 

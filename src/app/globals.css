@@ -2,9 +2,15 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+}
+
 body {
-  background: #f7f3ec;
+  background: #fff8f0;
   color: #1a1c19;
+  font-family: var(--font-sans);
 }
 
 .material-symbols-outlined {
@@ -12,6 +18,38 @@ body {
 }
 
 @layer components {
+  /* Logo palette wash over hero photos: saffron → gold → India green */
+  .brand-photo-wash {
+    background: linear-gradient(
+      105deg,
+      rgba(194, 65, 12, 0.9) 0%,
+      rgba(194, 65, 12, 0.72) 28%,
+      rgba(212, 160, 23, 0.48) 58%,
+      rgba(21, 128, 61, 0.28) 82%,
+      rgba(21, 128, 61, 0.08) 100%
+    );
+  }
+
+  .brand-photo-wash-up {
+    background: linear-gradient(
+      to top,
+      rgba(154, 52, 18, 0.94) 0%,
+      rgba(194, 65, 12, 0.78) 32%,
+      rgba(212, 160, 23, 0.45) 68%,
+      rgba(21, 128, 61, 0.32) 100%
+    );
+  }
+
+  .brand-panel {
+    background: linear-gradient(
+      120deg,
+      #9a3412 0%,
+      #c2410c 38%,
+      #d4a017 72%,
+      #15803d 100%
+    );
+  }
+
   .card {
     @apply rounded-2xl border border-outline/70 bg-surface-card shadow-card;
   }
@@ -104,16 +142,16 @@ body {
   }
 
   .auth-tabs button[aria-selected="true"] {
-    color: #f7f3ec;
+    color: #fffcf7;
   }
 
   .auth-tabs button[aria-selected="true"]:hover {
-    background: rgba(247, 243, 236, 0.16);
+    background: rgba(255, 252, 247, 0.16);
   }
 
   .auth-tabs button[aria-selected="false"]:hover {
-    background: #f7f3ec;
-    color: #16423c;
+    background: #fff8f0;
+    color: #c2410c;
   }
 
   .auth-scene {

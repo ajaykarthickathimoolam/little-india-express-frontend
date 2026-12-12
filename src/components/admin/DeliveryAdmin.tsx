@@ -10,9 +10,11 @@ import {
   failDelivery,
   getDelivery,
   listDeliveries,
+  listDeliveryDrivers,
   listFulfilments,
   resendDeliveryOtp,
   type Delivery,
+  type DeliveryDriver,
   type DeliverySummary,
   type FulfilmentSummary,
 } from "@/lib/api";
@@ -89,6 +91,8 @@ export function DeliveryAdmin() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState<FulfilmentSummary[]>([]);
   const [items, setItems] = useState<DeliverySummary[]>([]);
+  const [drivers, setDrivers] = useState<DeliveryDriver[]>([]);
+  const [driverFilter, setDriverFilter] = useState("");
   const [detail, setDetail] = useState<Delivery | null>(null);
   const [otp, setOtp] = useState("");
   const [filter, setFilter] = useState<QueueFilter>("");
@@ -105,6 +109,7 @@ export function DeliveryAdmin() {
     if (!admin && !delivery) {
       setReady([]);
       setItems([]);
+      setDrivers([]);
       setDetail(null);
       return;
     }
@@ -112,14 +117,17 @@ export function DeliveryAdmin() {
     setError(null);
     try {
       if (admin) {
-        const [fulfilments, deliveries] = await Promise.all([
+        const [fulfilments, deliveries, driverList] = await Promise.all([
           listFulfilments("READY_FOR_DISPATCH", 200),
-          listDeliveries(undefined, 200),
+          listDeliveries(undefined, 200, driverFilter || undefined),
+          listDeliveryDrivers(),
         ]);
         setReady(fulfilments);
         setItems(deliveries);
+        setDrivers(driverList);
       } else {
         setReady([]);
+        setDrivers([]);
         setItems(await listDeliveries(undefined, 200));
       }
     } catch (caught) {
@@ -127,7 +135,7 @@ export function DeliveryAdmin() {
     } finally {
       setPending(false);
     }
-  }, []);
+  }, [driverFilter]);
 
   useAdminLoader(load);
 
@@ -145,17 +153,20 @@ export function DeliveryAdmin() {
   );
 
   const rows = useMemo(() => {
-    const readyRows: QueueRow[] = waitingReady.map((fulfilment) => ({ kind: "ready", fulfilment }));
+    const showReady = canManageQueue && !driverFilter;
+    const readyRows: QueueRow[] = showReady
+      ? waitingReady.map((fulfilment) => ({ kind: "ready", fulfilment }))
+      : [];
     const deliveryRows: QueueRow[] = items.map((item) => ({ kind: "delivery", item }));
 
     if (filter === "READY") {
-      return canManageQueue ? readyRows : [];
+      return readyRows;
     }
     if (filter === "") {
-      return canManageQueue ? [...readyRows, ...deliveryRows] : deliveryRows;
+      return [...readyRows, ...deliveryRows];
     }
     return deliveryRows.filter((row) => row.kind === "delivery" && row.item.status === filter);
-  }, [canManageQueue, filter, items, waitingReady]);
+  }, [canManageQueue, driverFilter, filter, items, waitingReady]);
 
   async function open(id: string) {
     setPending(true);
@@ -183,17 +194,28 @@ export function DeliveryAdmin() {
 
   async function refresh() {
     if (canManageQueue) {
-      const [fulfilments, deliveries] = await Promise.all([
+      const [fulfilments, deliveries, driverList] = await Promise.all([
         listFulfilments("READY_FOR_DISPATCH", 200),
-        listDeliveries(undefined, 200),
+        listDeliveries(undefined, 200, driverFilter || undefined),
+        listDeliveryDrivers(),
       ]);
       setReady(fulfilments);
       setItems(deliveries);
+      setDrivers(driverList);
       return;
     }
     setReady([]);
+    setDrivers([]);
     setItems(await listDeliveries(undefined, 200));
   }
+
+  useEffect(() => {
+    if (!canManageQueue || !session) {
+      return;
+    }
+    void refresh().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverFilter]);
 
   async function onCreate(fulfilmentId: string) {
     setPending(true);
@@ -230,8 +252,12 @@ export function DeliveryAdmin() {
     if (!detail) {
       return;
     }
-    const driverName = String(new FormData(event.currentTarget).get("driverName") || "");
-    await run(() => assignDelivery(detail.deliveryId, driverName));
+    const driverUserId = String(new FormData(event.currentTarget).get("driverUserId") || "");
+    if (!driverUserId) {
+      setError("Choose a delivery staff account.");
+      return;
+    }
+    await run(() => assignDelivery(detail.deliveryId, driverUserId));
   }
 
   function nextStep(item: DeliverySummary): (() => Promise<Delivery>) | "open" | null {
@@ -265,8 +291,8 @@ export function DeliveryAdmin() {
         <h1 className="font-headline text-headline-lg text-on-surface">Delivery</h1>
         <p className="mt-2 max-w-prose font-body text-body-lg text-on-surface/80">
           {canManageQueue
-            ? "Packed orders that are ready for dispatch wait here. Create the delivery, assign a driver, then mark out for delivery. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."
-            : "See assigned stops, mark them out for delivery, and complete or fail them. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."}
+            ? "Packed orders that are ready for dispatch wait here. Create the delivery, assign a delivery staff account, then mark out for delivery. Filter by driver to see that person's queue. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."
+            : "Only stops assigned to your delivery account appear here. Mark them out for delivery, then complete or fail them. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."}
         </p>
       </header>
 
@@ -278,26 +304,46 @@ export function DeliveryAdmin() {
 
       {canOperate && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {visibleFilters.map((item) => (
-              <button
-                key={item.value || "ALL"}
-                type="button"
-                onClick={() => setFilter(item.value)}
-                className={`rounded-full border px-4 py-1.5 font-body text-label-md ${
-                  filter === item.value
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-outline bg-surface-card hover:border-primary"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-2">
+              {visibleFilters.map((item) => (
+                <button
+                  key={item.value || "ALL"}
+                  type="button"
+                  onClick={() => setFilter(item.value)}
+                  className={`rounded-full border px-4 py-1.5 font-body text-label-md ${
+                    filter === item.value
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-outline bg-surface-card hover:border-primary"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {canManageQueue && (
+              <label className="flex min-w-[14rem] flex-col gap-1">
+                <span className="font-label text-label-sm uppercase tracking-[0.08em] text-muted">Driver queue</span>
+                <select
+                  value={driverFilter}
+                  onChange={(event) => setDriverFilter(event.target.value)}
+                  className="field py-2"
+                >
+                  <option value="">All drivers</option>
+                  {drivers.map((driver) => (
+                    <option key={driver.userId} value={driver.userId}>
+                      {driver.displayName} · {driver.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
           {detail && (
             <DeliveryDetailsModal
               detail={detail}
+              drivers={drivers}
               otp={otp}
               pending={pending}
               canManageQueue={canManageQueue}
@@ -378,7 +424,13 @@ export function DeliveryAdmin() {
                         <td>
                           {row.item.recipientName}, {row.item.city}
                         </td>
-                        <td>{row.item.driverName ?? "—"}</td>
+                        <td>
+                          {row.item.driverName ? (
+                            <span className="font-body text-body-md text-on-surface">{row.item.driverName}</span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="actions">
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -433,6 +485,7 @@ function StatusBadge({ status }: { status: DeliveryStatus }) {
 
 function DeliveryDetailsModal({
   detail,
+  drivers,
   otp,
   pending,
   canManageQueue,
@@ -447,6 +500,7 @@ function DeliveryDetailsModal({
   onResendOtp,
 }: {
   detail: Delivery;
+  drivers: DeliveryDriver[];
   otp: string;
   pending: boolean;
   canManageQueue: boolean;
@@ -533,12 +587,21 @@ function DeliveryDetailsModal({
           )}
 
           {canManageQueue && detail.status === "PENDING_ASSIGNMENT" && (
-            <form onSubmit={onAssign} className="mt-5 flex flex-wrap items-end gap-3">
-              <label className="flex min-w-48 flex-1 flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface">Driver name</span>
-                <input name="driverName" required className="field" placeholder="Ravi Kumar" />
+            <form onSubmit={onAssign} className="mt-5 flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-on-surface">Assign delivery staff</span>
+                <select name="driverUserId" required defaultValue="" className="field">
+                  <option value="" disabled>
+                    {drivers.length === 0 ? "No delivery staff yet — create one under Staff & roles" : "Choose a driver"}
+                  </option>
+                  {drivers.map((driver) => (
+                    <option key={driver.userId} value={driver.userId}>
+                      {driver.displayName} · {driver.email}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <button type="submit" disabled={pending} className="btn-primary px-4 py-2 text-label-md">
+              <button type="submit" disabled={pending || drivers.length === 0} className="btn-primary w-fit px-4 py-2 text-label-md">
                 Assign driver
               </button>
             </form>

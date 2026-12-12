@@ -145,10 +145,10 @@ export function GroceryCatalogue({
         </div>
       </header>
 
-      <div id="categories" className="flex flex-col gap-4 lg:flex-row lg:items-center">
-        <label className="relative min-w-0 flex-1">
+      <div id="categories" className="flex flex-col gap-4">
+        <label className="relative w-full max-w-xl">
           <span className="sr-only">Search the pantry</span>
-          <span className="material-symbols-outlined pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted">
+          <span className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
             search
           </span>
           <input
@@ -161,7 +161,7 @@ export function GroceryCatalogue({
         {categories.length > 0 && (
           <nav
             aria-label="Categories"
-            className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:overflow-visible sm:px-0 [&::-webkit-scrollbar]:hidden"
+            className="flex flex-wrap gap-2"
           >
             <CategoryChip label="All" active={selected === null} onClick={() => setSelected(null)} />
             {categories.map((category) => (
@@ -253,16 +253,16 @@ function ProductCard({
           </span>
         )}
       </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div>
+      <div className="flex flex-1 flex-col p-4">
+        <div className="min-h-[6.5rem]">
           <p className="font-label text-label-md uppercase tracking-[0.12em] text-primary">{category}</p>
           <h3 className="mt-1 font-headline text-headline-sm text-on-surface">{product.name}</h3>
-          <p className="mt-1 line-clamp-2 font-body text-body-md text-on-surface">
+          <p className="mt-1 line-clamp-2 font-body text-body-md text-muted">
             {product.description ?? "Pantry staple — add a pack to your basket."}
           </p>
         </div>
         {product.variants.length > 1 ? (
-          <label className="flex flex-col gap-1">
+          <label className="mt-3 flex flex-col gap-1">
             <span className="font-label text-label-md text-on-surface">Pack size</span>
             <select
               value={pack?.variantId ?? ""}
@@ -278,12 +278,12 @@ function ProductCard({
             </select>
           </label>
         ) : (
-          <p className="font-body text-body-md text-on-surface">{pack?.label ?? "Coming soon"}</p>
+          <p className="mt-3 font-body text-body-md text-on-surface">{pack?.label ?? "Coming soon"}</p>
         )}
-        <div className="mt-auto flex items-end justify-between gap-3">
-          <div>
+        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
+          <div className="min-w-0">
             <p className="font-headline text-title-lg tabular-nums text-primary">{price ? formatCents(price.amountMinor) : "Price soon"}</p>
-            <p className="font-label text-label-md text-on-surface">
+            <p className="font-label text-label-md text-muted">
               {soldOut ? "Out of stock" : low ? `${available} left` : pack ? `${available} in stock` : ""}
             </p>
           </div>
@@ -291,7 +291,7 @@ function ProductCard({
             type="button"
             disabled={soldOut || !price || adding === pack?.variantId}
             onClick={() => pack && onAdd(pack.variantId, product.name, pack.label)}
-            className={`rounded-full px-4 py-2 font-label text-label-md ${
+            className={`shrink-0 rounded-full px-4 py-2 font-label text-label-md ${
               soldOut ? "bg-outline text-on-surface" : "bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50"
             }`}
           >

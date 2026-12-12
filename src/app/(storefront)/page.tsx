@@ -11,7 +11,7 @@ export default function HomePage() {
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-primary/85 via-primary/50 to-transparent" />
+        <div className="brand-photo-wash absolute inset-0" />
         <div className="relative mx-auto flex min-h-[70vh] max-w-6xl flex-col justify-end px-4 pb-12 pt-20 sm:min-h-[78vh] sm:px-8 sm:pb-16 lg:pb-20">
           <p className="eyebrow text-gold">Your neighborhood Indian grocer</p>
           <h1 className="mt-3 max-w-xl font-display text-display-lg-mobile text-on-primary sm:mt-4 lg:text-display-lg">
