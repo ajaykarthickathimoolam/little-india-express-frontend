@@ -18,6 +18,7 @@ const groups = [
       { href: "/admin/products", label: "Products", icon: "inventory_2" },
       { href: "/admin/combos", label: "Combos", icon: "package_2" },
       { href: "/admin/categories", label: "Categories", icon: "category" },
+      { href: "/admin/import", label: "Import", icon: "upload_file" },
       { href: "/admin/inventory", label: "Inventory", icon: "warehouse" },
     ],
   },
