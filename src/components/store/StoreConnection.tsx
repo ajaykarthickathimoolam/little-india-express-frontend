@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { ApiError, getHealth, type HealthResponse } from "@/lib/api";
+import { Skeleton } from "@/components/ui/Skeleton";
 
 type Status =
   | { state: "loading" }
@@ -31,7 +32,10 @@ export function StoreConnection() {
     <section className="card p-5" aria-live="polite">
       <h2 className="font-headline text-headline-sm text-primary">Store connection</h2>
       {status.state === "loading" && (
-        <p className="mt-2 font-body text-body-md text-on-surface-card/80">Checking the store service…</p>
+        <div className="mt-3 flex flex-col gap-2" role="status" aria-label="Checking the store service">
+          <Skeleton className="h-4 w-56" />
+          <Skeleton className="h-4 w-32" />
+        </div>
       )}
       {status.state === "connected" && (
         <p className="mt-2 font-body text-body-md text-on-surface-card">

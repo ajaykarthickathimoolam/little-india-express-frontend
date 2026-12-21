@@ -17,8 +17,10 @@ import {
   type VariantPrice,
 } from "@/lib/api";
 import { formatCents, parseDollarsToCents } from "@/lib/money";
+import { isOnSale } from "@/lib/sale-price";
 import { productPhoto } from "@/lib/product-images";
 import type { Session } from "@/lib/session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 
 const fieldClass = "field";
 const labelClass = "font-label text-label-md text-on-surface";
@@ -36,6 +38,7 @@ export function ProductAdmin() {
   const [prices, setPrices] = useState<Map<string, VariantPrice>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
@@ -45,6 +48,7 @@ export function ProductAdmin() {
     setError(null);
     if (!admin) {
       setProducts([]);
+      setLoaded(true);
       return;
     }
     try {
@@ -54,6 +58,8 @@ export function ProductAdmin() {
       await refreshPrices(nextProducts);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Products could not be loaded.");
+    } finally {
+      setLoaded(true);
     }
   }, []);
 
@@ -112,13 +118,20 @@ export function ProductAdmin() {
   function onSetPrice(variantId: string, event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = event.currentTarget;
-    const cents = parseDollarsToCents(String(new FormData(form).get("price")));
+    const data = new FormData(form);
+    const cents = parseDollarsToCents(String(data.get("price")));
+    const compareRaw = String(data.get("compareAt") ?? "").trim();
+    const compareAt = compareRaw ? parseDollarsToCents(compareRaw) : null;
     if (cents === null || cents <= 0) {
       setError("Enter a price like 12.50");
       return;
     }
+    if (compareRaw && (compareAt === null || compareAt <= cents)) {
+      setError("Compare-at price must be higher than the selling price, like 15.00");
+      return;
+    }
     void run(async () => {
-      const price = await setVariantPrice(variantId, cents);
+      const price = await setVariantPrice(variantId, cents, compareAt);
       setPrices((current) => new Map(current).set(variantId, price));
       form.reset();
     });
@@ -139,9 +152,9 @@ export function ProductAdmin() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="eyebrow">Catalog</p>
-          <h1 className="mt-2 font-headline text-headline-lg text-primary">Products</h1>
+          <h1 className="mt-2 font-headline text-headline-lg text-navy">Manage Products</h1>
           <p className="mt-2 max-w-prose font-body text-body-lg text-muted">
-            Create a draft, add pack sizes with unique SKUs, set prices, then publish. Shoppers only see published products.
+            Create a draft, add pack sizes with unique SKUs, set a selling price and optional compare-at offer, then publish. Shoppers only see published products.
           </p>
         </div>
         {isAdmin && categories.length > 0 && (
@@ -207,7 +220,8 @@ export function ProductAdmin() {
         </form>
       )}
 
-      {isAdmin && products.length === 0 && (
+      {isAdmin && !loaded && <AdminTableSkeleton />}
+      {isAdmin && loaded && products.length === 0 && (
         <p className="card p-gutter-lg font-body text-body-md text-on-surface">No products yet. Click Add product to create a draft.</p>
       )}
 
@@ -233,7 +247,7 @@ export function ProductAdmin() {
                     : product.variants
                         .map((variant) => {
                           const price = prices.get(variant.variantId);
-                          return `${variant.label}${price ? ` ${formatCents(price.amountMinor)}` : ""}`;
+                          return `${variant.label}${price ? ` ${formatCents(price.amountMinor)}${isOnSale(price) ? " sale" : ""}` : ""}`;
                         })
                         .join(" · ");
                 return (
@@ -311,12 +325,23 @@ export function ProductAdmin() {
                                         {variant.variantId}
                                       </td>
                                       <td className="font-headline text-title-md tabular-nums text-primary">
-                                        {price ? formatCents(price.amountMinor) : "No price"}
+                                        {price ? (
+                                          <span>
+                                            {formatCents(price.amountMinor)}
+                                            {isOnSale(price) && price.compareAtMinor ? (
+                                              <span className="mt-1 block font-body text-body-sm text-muted line-through">
+                                                {formatCents(price.compareAtMinor)}
+                                              </span>
+                                            ) : null}
+                                          </span>
+                                        ) : (
+                                          "No price"
+                                        )}
                                       </td>
                                       <td>
                                         <form onSubmit={(event) => onSetPrice(variant.variantId, event)} className="flex flex-wrap items-center gap-2">
                                           <label className="sr-only" htmlFor={`price-${variant.variantId}`}>
-                                            New price for {variant.label}
+                                            Selling price for {variant.label}
                                           </label>
                                           <input
                                             id={`price-${variant.variantId}`}
@@ -324,6 +349,16 @@ export function ProductAdmin() {
                                             required
                                             inputMode="decimal"
                                             placeholder="12.50"
+                                            className={`${fieldClass} w-28 font-mono`}
+                                          />
+                                          <label className="sr-only" htmlFor={`compare-${variant.variantId}`}>
+                                            Compare-at price for {variant.label}
+                                          </label>
+                                          <input
+                                            id={`compare-${variant.variantId}`}
+                                            name="compareAt"
+                                            inputMode="decimal"
+                                            placeholder="Compare-at"
                                             className={`${fieldClass} w-28 font-mono`}
                                           />
                                           <button type="submit" disabled={pending} className="btn-primary px-3 py-2 text-label-md">

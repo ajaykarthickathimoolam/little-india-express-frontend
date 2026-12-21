@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   ApiError,
   addToCart,
@@ -9,6 +9,7 @@ import {
   getPrices,
   listCategories,
   listProducts,
+  searchProducts,
   type Category,
   type Product,
   type StockAvailability,
@@ -16,9 +17,11 @@ import {
 } from "@/lib/api";
 import { currentPath, savePendingAdd, signInHref } from "@/lib/auth-redirect";
 import { notifyCartChanged, openBasket } from "@/lib/cart-events";
-import { formatCents } from "@/lib/money";
-import { productPhoto } from "@/lib/product-images";
 import { readSession } from "@/lib/session";
+import { CategoryCircles } from "@/components/store/CategoryCircles";
+import { ProductCard } from "@/components/store/ProductCard";
+import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+import { productOnSale } from "@/lib/sale-price";
 import { useRouter } from "next/navigation";
 
 type Shelf = {
@@ -28,25 +31,33 @@ type Shelf = {
 };
 
 export function GroceryCatalogue({
-  variant = "page",
   initialCategory = null,
+  initialQuery = "",
+  embedded = false,
+  saleOnly = false,
 }: {
-  variant?: "home" | "page";
   initialCategory?: string | null;
+  initialQuery?: string;
+  embedded?: boolean;
+  saleOnly?: boolean;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
+  const [categoriesReady, setCategoriesReady] = useState(false);
   const [selected, setSelected] = useState<string | null>(initialCategory);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(initialQuery);
   const [shelf, setShelf] = useState<Shelf | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const router = useRouter();
+  const shelfRef = useRef<HTMLDivElement>(null);
+  const skipShelfScroll = useRef(true);
 
   useEffect(() => {
     listCategories()
       .then(setCategories)
-      .catch(() => setCategories([]));
+      .catch(() => setCategories([]))
+      .finally(() => setCategoriesReady(true));
   }, []);
 
   useEffect(() => {
@@ -54,49 +65,73 @@ export function GroceryCatalogue({
   }, [initialCategory]);
 
   useEffect(() => {
-    let cancelled = false;
-    setShelf(null);
-    setError(null);
-    async function load() {
-      const products = await listProducts(selected ?? undefined);
-      const variantIds = products.flatMap((product) => product.variants.map((item) => item.variantId));
-      const [prices, stock] = await Promise.all([getPrices(variantIds), getAvailabilities(variantIds)]);
-      if (!cancelled) {
-        setShelf({
-          products,
-          prices: new Map(prices.map((price) => [price.variantId, price])),
-          stock: new Map(stock.map((item) => [item.variantId, item])),
-        });
-      }
+    if (skipShelfScroll.current) {
+      skipShelfScroll.current = false;
+      return;
     }
-    load().catch((caught: unknown) => {
-      if (!cancelled) {
-        setError(caught instanceof ApiError ? caught.message : "The store could not be reached.");
+    shelfRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const selectedButton = document.querySelector<HTMLButtonElement>(
+      `nav[aria-label="Shop by category"] button[data-category="${selected ?? "all"}"]`,
+    );
+    selectedButton?.scrollIntoView({ block: "nearest" });
+  }, [selected]);
+
+  useEffect(() => {
+    setQuery(initialQuery);
+  }, [initialQuery]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const handle = window.setTimeout(() => {
+      setShelf(null);
+      setError(null);
+      async function load() {
+        const needle = query.trim();
+        let products: Product[];
+        try {
+          products = needle
+            ? await searchProducts(needle, selected ?? undefined)
+            : await listProducts(selected ?? undefined);
+        } catch {
+          products = await listProducts(selected ?? undefined);
+          if (needle) {
+            const lowered = needle.toLowerCase();
+            products = products.filter((product) => {
+              const haystack = `${product.name} ${product.description ?? ""} ${product.variants.map((item) => `${item.sku} ${item.label}`).join(" ")}`.toLowerCase();
+              return haystack.includes(lowered);
+            });
+          }
+        }
+        const variantIds = products.flatMap((product) => product.variants.map((item) => item.variantId));
+        const [prices, stock] = await Promise.all([getPrices(variantIds), getAvailabilities(variantIds)]);
+        const priceMap = new Map(prices.map((price) => [price.variantId, price]));
+        const saleProducts = saleOnly ? products.filter((product) => productOnSale(product, priceMap)) : products;
+        if (!cancelled) {
+          setShelf({
+            products: saleOnly && saleProducts.length === 0 ? products : saleProducts,
+            prices: priceMap,
+            stock: new Map(stock.map((item) => [item.variantId, item])),
+          });
+        }
       }
-    });
+      load().catch((caught: unknown) => {
+        if (!cancelled) {
+          setError(caught instanceof ApiError ? caught.message : "The store could not be reached.");
+        }
+      });
+    }, query.trim() ? 250 : 0);
     return () => {
       cancelled = true;
+      window.clearTimeout(handle);
     };
-  }, [selected]);
+  }, [query, selected, saleOnly]);
 
   const categoryName = useMemo(
     () => new Map(categories.map((category) => [category.categoryId, category.name])),
     [categories],
   );
 
-  const visible = useMemo(() => {
-    if (!shelf) {
-      return [];
-    }
-    const needle = query.trim().toLowerCase();
-    if (!needle) {
-      return shelf.products;
-    }
-    return shelf.products.filter((product) => {
-      const haystack = `${product.name} ${product.description ?? ""} ${categoryName.get(product.categoryId) ?? ""}`.toLowerCase();
-      return haystack.includes(needle);
-    });
-  }, [categoryName, query, shelf]);
+  const visible = shelf?.products ?? [];
 
   async function onAdd(variantId: string, productName: string, label: string) {
     if (!readSession()) {
@@ -110,7 +145,7 @@ export function GroceryCatalogue({
       await addToCart(variantId, 1);
       notifyCartChanged();
       openBasket();
-      setMessage(`${productName} (${label}) was added to your basket.`);
+      setMessage(`${productName} (${label}) was added to your cart.`);
     } catch (caught) {
       setMessage(caught instanceof ApiError ? caught.message : "Could not add that item.");
     } finally {
@@ -118,35 +153,45 @@ export function GroceryCatalogue({
     }
   }
 
-  return (
-    <div className="flex flex-col gap-8">
-      <header className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          {variant === "home" ? (
-            <>
-              <h2 className="font-headline text-headline-lg text-primary">Good food starts here.</h2>
-              <p className="mt-2 max-w-xl font-body text-body-lg text-muted">
-                Stock your pantry. Handpicked essentials and hard-to-find favorites, all in one basket.
-              </p>
-            </>
-          ) : (
-            <>
-              <p className="eyebrow">The pantry</p>
-              <h1 className="mt-2 font-headline text-headline-lg text-primary">Shop groceries</h1>
-              <p className="mt-2 max-w-prose font-body text-body-lg text-muted">
-                The full shelf — search or filter, then add to your basket. Prefer aisles?{" "}
-                <Link href="/categories" className="text-primary underline">
-                  Browse categories
-                </Link>
-                .
-              </p>
-            </>
-          )}
-        </div>
-      </header>
+  const selectedName = categories.find((category) => category.slug === selected)?.name ?? "All groceries";
 
-      <div id="categories" className="flex flex-col gap-4">
-        <label className="relative w-full max-w-xl">
+  return (
+    <div className="grid min-w-0 max-w-full gap-4 lg:grid-cols-[16rem_1fr] lg:gap-8">
+      <div className="sticky top-[7.9rem] z-20 -mx-4 min-w-0 max-w-[100vw] overflow-hidden border-b border-outline bg-white px-4 py-3 lg:hidden">
+        <CategoryCircles
+          categories={categories}
+          ready={categoriesReady}
+          selected={selected}
+          onSelect={setSelected}
+          showAll
+        />
+      </div>
+      <aside className="card sticky top-[5.25rem] hidden max-h-[calc(100dvh-6.25rem)] self-start overflow-y-auto p-4 lg:block">
+        <h2 className="font-headline text-title-md text-navy">Shop by category</h2>
+        <div className="mt-3">
+          <CategoryCircles
+            categories={categories}
+            ready={categoriesReady}
+            selected={selected}
+            onSelect={setSelected}
+            showAll
+            layout="stack"
+          />
+        </div>
+      </aside>
+
+      <div ref={shelfRef} className="flex min-w-0 scroll-mt-40 flex-col gap-4 lg:scroll-mt-24 lg:gap-6">
+        <header className={embedded ? "sr-only" : undefined}>
+          <p className="font-body text-body-sm text-muted">
+            <Link href="/" className="hover:text-primary">
+              Home
+            </Link>{" "}
+            / {selectedName}
+          </p>
+          <h1 className="mt-2 font-headline text-headline-md text-navy sm:text-headline-lg">{selectedName}</h1>
+        </header>
+
+        <label className="relative hidden w-full max-w-xl md:block">
           <span className="sr-only">Search the pantry</span>
           <span className="material-symbols-outlined pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted">
             search
@@ -158,162 +203,38 @@ export function GroceryCatalogue({
             className="field pl-11"
           />
         </label>
-        {categories.length > 0 && (
-          <nav
-            aria-label="Categories"
-            className="flex flex-wrap gap-2"
-          >
-            <CategoryChip label="All" active={selected === null} onClick={() => setSelected(null)} />
-            {categories.map((category) => (
-              <CategoryChip
-                key={category.categoryId}
-                label={category.name}
-                active={selected === category.slug}
-                onClick={() => setSelected(category.slug)}
+
+        {message && (
+          <p className="card px-4 py-3 font-body text-body-md" role="status">
+            {message}
+          </p>
+        )}
+        {error && (
+          <p className="card px-4 py-3 font-body text-body-md" role="alert">
+            {error}
+          </p>
+        )}
+        {!shelf && !error && <ProductGridSkeleton />}
+        {shelf && visible.length === 0 && (
+          <p className="card p-8 font-body text-body-lg text-muted">Nothing is on this shelf yet. Check back soon.</p>
+        )}
+
+        {shelf && visible.length > 0 && (
+          <ul className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+            {visible.map((product) => (
+              <ProductCard
+                key={product.productId}
+                product={product}
+                category={categoryName.get(product.categoryId) ?? "Pantry"}
+                prices={shelf.prices}
+                stock={shelf.stock}
+                adding={adding}
+                onAdd={onAdd}
               />
             ))}
-          </nav>
+          </ul>
         )}
       </div>
-
-      {message && (
-        <p className="card px-4 py-3 font-body text-body-md" role="status">
-          {message}
-        </p>
-      )}
-      {error && (
-        <p className="card px-4 py-3 font-body text-body-md" role="alert">
-          {error}
-        </p>
-      )}
-      {!shelf && !error && <p className="font-body text-body-md text-muted">Loading the shelf…</p>}
-      {shelf && visible.length === 0 && (
-        <p className="card p-8 font-body text-body-lg text-muted">Nothing is on this shelf yet. Check back soon.</p>
-      )}
-
-      {shelf && visible.length > 0 && (
-        <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {visible.map((product) => (
-            <ProductCard
-              key={product.productId}
-              product={product}
-              category={categoryName.get(product.categoryId) ?? "Pantry"}
-              prices={shelf.prices}
-              stock={shelf.stock}
-              adding={adding}
-              onAdd={onAdd}
-            />
-          ))}
-        </ul>
-      )}
     </div>
-  );
-}
-
-function ProductCard({
-  product,
-  category,
-  prices,
-  stock,
-  adding,
-  onAdd,
-}: {
-  product: Product;
-  category: string;
-  prices: Map<string, VariantPrice>;
-  stock: Map<string, StockAvailability>;
-  adding: string | null;
-  onAdd: (variantId: string, productName: string, label: string) => void;
-}) {
-  const [variantId, setVariantId] = useState(product.variants[0]?.variantId ?? "");
-  const pack = product.variants.find((item) => item.variantId === variantId) ?? product.variants[0];
-  const price = pack ? prices.get(pack.variantId) : undefined;
-  const availability = pack ? stock.get(pack.variantId) : undefined;
-  const available = availability?.availableQuantity ?? 0;
-  const soldOut = !pack || available <= 0;
-  const low = !soldOut && available <= 4;
-
-  return (
-    <li className="card flex flex-col overflow-hidden">
-      <div className="relative h-48 bg-surface">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={productPhoto(product.name, product.imageUrl, category)}
-          alt={product.name}
-          className="h-full w-full object-cover"
-        />
-        {soldOut && (
-          <span className="absolute left-3 top-3 rounded-md bg-ink px-2 py-1 font-label text-label-sm uppercase tracking-wider text-on-primary">
-            Sold out
-          </span>
-        )}
-        {low && (
-          <span className="absolute left-3 top-3 rounded-md bg-gold px-2 py-1 font-label text-label-sm uppercase tracking-wider text-on-gold">
-            Only {available} left
-          </span>
-        )}
-      </div>
-      <div className="flex flex-1 flex-col p-4">
-        <div className="min-h-[6.5rem]">
-          <p className="font-label text-label-md uppercase tracking-[0.12em] text-primary">{category}</p>
-          <h3 className="mt-1 font-headline text-headline-sm text-on-surface">{product.name}</h3>
-          <p className="mt-1 line-clamp-2 font-body text-body-md text-muted">
-            {product.description ?? "Pantry staple — add a pack to your basket."}
-          </p>
-        </div>
-        {product.variants.length > 1 ? (
-          <label className="mt-3 flex flex-col gap-1">
-            <span className="font-label text-label-md text-on-surface">Pack size</span>
-            <select
-              value={pack?.variantId ?? ""}
-              onChange={(event) => setVariantId(event.target.value)}
-              className="field py-2"
-            >
-              {product.variants.map((item) => (
-                <option key={item.variantId} value={item.variantId}>
-                  {item.label}
-                  {prices.get(item.variantId) ? ` · ${formatCents(prices.get(item.variantId)!.amountMinor)}` : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <p className="mt-3 font-body text-body-md text-on-surface">{pack?.label ?? "Coming soon"}</p>
-        )}
-        <div className="mt-auto flex items-center justify-between gap-3 pt-4">
-          <div className="min-w-0">
-            <p className="font-headline text-title-lg tabular-nums text-primary">{price ? formatCents(price.amountMinor) : "Price soon"}</p>
-            <p className="font-label text-label-md text-muted">
-              {soldOut ? "Out of stock" : low ? `${available} left` : pack ? `${available} in stock` : ""}
-            </p>
-          </div>
-          <button
-            type="button"
-            disabled={soldOut || !price || adding === pack?.variantId}
-            onClick={() => pack && onAdd(pack.variantId, product.name, pack.label)}
-            className={`shrink-0 rounded-full px-4 py-2 font-label text-label-md ${
-              soldOut ? "bg-outline text-on-surface" : "bg-primary text-on-primary hover:bg-primary-hover disabled:opacity-50"
-            }`}
-          >
-            {soldOut ? "Unavailable" : adding === pack?.variantId ? "Adding…" : "Add"}
-          </button>
-        </div>
-      </div>
-    </li>
-  );
-}
-
-function CategoryChip({ label, active, onClick }: { label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className={`shrink-0 rounded-full px-4 py-2 font-label text-label-md transition ${
-        active ? "bg-primary text-on-primary" : "border border-outline bg-surface-card text-on-surface hover:border-primary"
-      }`}
-    >
-      {label}
-    </button>
   );
 }

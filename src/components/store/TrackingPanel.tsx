@@ -13,6 +13,7 @@ import {
 } from "@/lib/api";
 import { formatCents } from "@/lib/money";
 import { readSession } from "@/lib/session";
+import { TrackingSkeleton } from "@/components/ui/Skeleton";
 
 function stepIcon(code: string) {
   switch (code) {
@@ -59,11 +60,13 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
 
   useEffect(() => {
     if (!readSession()) {
       setSignedIn(false);
+      setAuthReady(true);
       return;
     }
     setSignedIn(true);
@@ -72,7 +75,8 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
         setOrders(list);
         setSelected((current) => current || orderId || list[0]?.orderId || "");
       })
-      .catch(() => setOrders([]));
+      .catch(() => setOrders([]))
+      .finally(() => setAuthReady(true));
   }, [orderId]);
 
   useEffect(() => {
@@ -146,6 +150,10 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
         ? Math.max(tracking.timeline.length - 1, 0)
         : Math.max(currentIndex - 1, 0);
 
+  if (!authReady) {
+    return <TrackingSkeleton />;
+  }
+
   if (!signedIn) {
     return (
       <section className="overflow-hidden rounded-2xl border border-outline/70 bg-surface-card shadow-card">
@@ -157,7 +165,7 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
           <p className="mt-3 max-w-md font-body text-body-lg text-on-primary/85">
             Sign in to see live progress for confirmation, packing, driver assignment, and delivery.
           </p>
-          <Link href="/account" className="btn-gold mt-8 inline-flex">
+          <Link href="/login" className="btn-primary mt-8 inline-flex">
             Sign in to track
             <span aria-hidden="true">→</span>
           </Link>
@@ -170,8 +178,8 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
     <div className="flex flex-col gap-8">
       <header className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="eyebrow">Delivery</p>
-          <h1 className="mt-2 font-headline text-headline-lg text-primary">Track an order</h1>
+          <p className="eyebrow text-white [text-shadow:0_1px_2px_rgba(120,52,8,0.35)]">Delivery</p>
+          <h1 className="mt-2 font-headline text-headline-lg text-navy">Track Your Order</h1>
           <p className="mt-2 max-w-xl font-body text-body-lg text-muted">
             Live progress from confirmation through pick, pack, and delivery — plus payment status when it exists.
           </p>
@@ -313,7 +321,7 @@ export function TrackingPanel({ orderId }: { orderId?: string }) {
       )}
 
       {loading && !tracking && (
-        <p className="font-body text-body-md text-muted">Loading tracking…</p>
+        <TrackingSkeleton />
       )}
 
       {tracking && (

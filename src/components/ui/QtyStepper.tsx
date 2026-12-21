@@ -12,13 +12,13 @@ export function QtyStepper({
   onChange: (next: number) => void;
 }) {
   return (
-    <div className="inline-flex items-center rounded-full bg-surface px-1 py-1">
+    <div className="inline-flex items-center rounded-md border border-outline bg-surface-card">
       <button
         type="button"
         aria-label="Decrease quantity"
         disabled={disabled || value <= min}
         onClick={() => onChange(value - 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-lg text-primary disabled:opacity-40"
+        className="flex h-8 w-8 items-center justify-center text-lg text-navy disabled:opacity-40"
       >
         −
       </button>
@@ -28,7 +28,7 @@ export function QtyStepper({
         aria-label="Increase quantity"
         disabled={disabled || value >= max}
         onClick={() => onChange(value + 1)}
-        className="flex h-8 w-8 items-center justify-center rounded-full text-lg text-primary disabled:opacity-40"
+        className="flex h-8 w-8 items-center justify-center text-lg text-navy disabled:opacity-40"
       >
         +
       </button>

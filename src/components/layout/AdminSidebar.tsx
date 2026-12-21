@@ -16,6 +16,7 @@ const groups = [
     label: "Catalog",
     links: [
       { href: "/admin/products", label: "Products", icon: "inventory_2" },
+      { href: "/admin/combos", label: "Combos", icon: "package_2" },
       { href: "/admin/categories", label: "Categories", icon: "category" },
       { href: "/admin/inventory", label: "Inventory", icon: "warehouse" },
     ],
@@ -79,19 +80,19 @@ function NavBody({
   }
 
   const homeHref = isAdminSession(session) ? "/admin" : "/admin/delivery";
-  const workspaceLabel = isDeliverySession(session) && !isAdminSession(session) ? "Delivery workspace" : "Owner workspace";
+  const workspaceLabel = isDeliverySession(session) && !isAdminSession(session) ? "Delivery workspace" : "Admin Dashboard";
 
   return (
     <>
       <div className="flex flex-col gap-8">
         <div>
-          <BrandMark href={homeHref} />
-          <p className="mt-2 px-1 font-label text-label-sm uppercase tracking-[0.14em] text-gold">{workspaceLabel}</p>
+          <BrandMark href={homeHref} light />
+          <p className="mt-3 px-1 font-label text-label-sm uppercase tracking-[0.14em] text-saffron">{workspaceLabel}</p>
         </div>
         <nav aria-label="Admin navigation" className="flex flex-col gap-5">
           {visibleGroups.map((group) => (
             <div key={group.label} className="flex flex-col gap-1">
-              <span className="px-3 font-label text-label-sm uppercase tracking-[0.12em] text-muted">{group.label}</span>
+              <span className="px-3 font-label text-label-sm uppercase tracking-[0.12em] text-white/50">{group.label}</span>
               {group.links.map((link) => {
                 const active =
                   link.href === "/admin"
@@ -103,8 +104,8 @@ function NavBody({
                     href={link.href}
                     aria-current={active ? "page" : undefined}
                     onClick={onNavigate}
-                    className={`flex items-center gap-2.5 rounded-xl px-3 py-2 font-label text-label-md ${
-                      active ? "bg-primary text-on-primary" : "text-on-surface/80 hover:bg-surface"
+                    className={`flex items-center gap-2.5 rounded-md px-3 py-2 font-label text-label-md ${
+                      active ? "bg-primary text-on-primary" : "text-white/85 hover:bg-white/10"
                     }`}
                   >
                     <span className="material-symbols-outlined text-title-md" aria-hidden="true">
@@ -119,11 +120,11 @@ function NavBody({
         </nav>
       </div>
       <div className="flex flex-col gap-1">
-        <Link href="/" onClick={onNavigate} className="rounded-xl px-3 py-2 font-label text-label-md text-primary hover:bg-surface">
+        <Link href="/" onClick={onNavigate} className="rounded-md px-3 py-2 font-label text-label-md text-white/80 hover:bg-white/10">
           ← Back to shop
         </Link>
-        <button type="button" onClick={onSignOut} className="rounded-xl px-3 py-2 text-left font-label text-label-md text-on-surface hover:bg-surface">
-          Sign out
+        <button type="button" onClick={onSignOut} className="rounded-md px-3 py-2 text-left font-label text-label-md text-white/80 hover:bg-white/10">
+          Logout
         </button>
       </div>
     </>
@@ -152,14 +153,14 @@ export function AdminSidebar({ mobileOpen = false, onClose }: { mobileOpen?: boo
 
   return (
     <>
-      <aside className="hidden h-full w-64 shrink-0 flex-col justify-between overflow-y-auto border-r border-outline/70 bg-surface-card p-5 lg:flex">
+      <aside className="hidden h-full w-64 shrink-0 flex-col justify-between overflow-y-auto bg-navy p-5 text-white lg:flex">
         <NavBody session={session} />
       </aside>
 
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden">
-          <button type="button" className="absolute inset-0 bg-on-surface/40" aria-label="Close menu" onClick={onClose} />
-          <aside className="absolute inset-y-0 left-0 flex w-[min(18rem,88vw)] flex-col justify-between border-r border-outline/70 bg-surface-card p-5 shadow-xl">
+          <button type="button" className="absolute inset-0 bg-navy/50" aria-label="Close menu" onClick={onClose} />
+          <aside className="absolute inset-y-0 left-0 flex w-[min(18rem,88vw)] flex-col justify-between bg-navy p-5 text-white shadow-xl">
             <NavBody session={session} onNavigate={onClose} />
           </aside>
         </div>

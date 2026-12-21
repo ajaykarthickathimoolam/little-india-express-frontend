@@ -1,3 +1,4 @@
+import { startProcess, stopProcess } from "@/lib/page-loading";
 import { accessToken, clearSession, readSession, saveSession } from "@/lib/session";
 
 export class ApiError extends Error {
@@ -24,6 +25,7 @@ async function refreshSession(): Promise<boolean> {
   const refreshToken = session.refreshToken;
   refreshInFlight = (async () => {
     try {
+      startProcess();
       const response = await fetch("/api/backend/v1/auth/refresh", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -39,6 +41,7 @@ async function refreshSession(): Promise<boolean> {
     } catch {
       return false;
     } finally {
+      stopProcess();
       refreshInFlight = null;
     }
   })();
@@ -129,6 +132,17 @@ export type ProductVariant = {
   label: string;
 };
 
+export type ComboItem = {
+  variantId: string;
+  productId: string;
+  productName: string;
+  sku: string;
+  label: string;
+  quantity: number;
+  imageUrl?: string | null;
+  categoryName?: string | null;
+};
+
 export type Product = {
   productId: string;
   categoryId: string;
@@ -138,11 +152,37 @@ export type Product = {
   imageUrl: string | null;
   status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
   variants: ProductVariant[];
+  comboItems?: ComboItem[];
+};
+
+export type ComboPack = {
+  productId: string;
+  categoryId: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  status: "DRAFT" | "PUBLISHED" | "ARCHIVED";
+  variantId: string | null;
+  sku: string | null;
+  packLabel: string | null;
+  items: ComboItem[];
+};
+
+export type ComboInput = {
+  name: string;
+  sku: string;
+  packLabel?: string;
+  items: { variantId: string; quantity: number }[];
+  amountMinor: number;
+  compareAtMinor?: number | null;
+  stockOnHand: number;
+  safetyStock?: number;
 };
 
 export type VariantPrice = {
   variantId: string;
   amountMinor: number;
+  compareAtMinor?: number | null;
   currency: string;
   effectiveFrom: string;
 };
@@ -155,33 +195,38 @@ export type ProductInput = {
 };
 
 async function request<T>(path: string, init?: RequestInit, retried = false): Promise<T> {
-  const token = accessToken();
-  const headers = new Headers(init?.headers);
-  if (!headers.has("Content-Type") && init?.body) {
-    headers.set("Content-Type", "application/json");
-  }
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const response = await fetch(`/api/backend${path}`, {
-    ...init,
-    headers,
-  });
-  if (!response.ok) {
-    if (response.status === 401 && !retried && !path.startsWith("/v1/auth/")) {
-      const refreshed = await refreshSession();
-      if (refreshed) {
-        return request<T>(path, init, true);
-      }
-      redirectAdminToLogin();
+  startProcess();
+  try {
+    const token = accessToken();
+    const headers = new Headers(init?.headers);
+    if (!headers.has("Content-Type") && init?.body) {
+      headers.set("Content-Type", "application/json");
     }
-    const body = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
-    throw new ApiError(body.message ?? "Request failed", response.status, body.code);
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
+    }
+    const response = await fetch(`/api/backend${path}`, {
+      ...init,
+      headers,
+    });
+    if (!response.ok) {
+      if (response.status === 401 && !retried && !path.startsWith("/v1/auth/")) {
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          return request<T>(path, init, true);
+        }
+        redirectAdminToLogin();
+      }
+      const body = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
+      throw new ApiError(body.message ?? "Request failed", response.status, body.code);
+    }
+    if (response.status === 204) {
+      return undefined as T;
+    }
+    return response.json() as Promise<T>;
+  } finally {
+    stopProcess();
   }
-  if (response.status === 204) {
-    return undefined as T;
-  }
-  return response.json() as Promise<T>;
 }
 
 export function getHealth() {
@@ -263,6 +308,18 @@ export function listProducts(categorySlug?: string) {
   return request<Product[]>(`/v1/catalogue/products${query}`);
 }
 
+export function searchProducts(query: string, categorySlug?: string) {
+  const params = new URLSearchParams();
+  if (query.trim()) {
+    params.set("q", query.trim());
+  }
+  if (categorySlug) {
+    params.set("category", categorySlug);
+  }
+  const suffix = params.toString() ? `?${params}` : "";
+  return request<Product[]>(`/v1/catalogue/search${suffix}`);
+}
+
 export function getPrices(variantIds: string[]) {
   if (variantIds.length === 0) {
     return Promise.resolve([] as VariantPrice[]);
@@ -321,10 +378,30 @@ export function archiveProduct(productId: string) {
   return request<Product>(`/v1/admin/catalogue/products/${productId}/archive`, { method: "POST" });
 }
 
-export function setVariantPrice(variantId: string, amountMinor: number) {
+export function setVariantPrice(variantId: string, amountMinor: number, compareAtMinor?: number | null) {
   return request<VariantPrice>(`/v1/admin/pricing/variants/${variantId}/price`, {
     method: "PUT",
-    body: JSON.stringify({ amountMinor }),
+    body: JSON.stringify({ amountMinor, compareAtMinor: compareAtMinor ?? null }),
+  });
+}
+
+export function adminListCombos() {
+  return request<ComboPack[]>("/v1/admin/combos");
+}
+
+export function createCombo(input: ComboInput) {
+  return request<ComboPack>("/v1/admin/combos", {
+    method: "POST",
+    body: JSON.stringify({
+      name: input.name,
+      sku: input.sku,
+      packLabel: input.packLabel || "1 pack",
+      items: input.items,
+      amountMinor: input.amountMinor,
+      compareAtMinor: input.compareAtMinor ?? null,
+      stockOnHand: input.stockOnHand,
+      safetyStock: input.safetyStock ?? 0,
+    }),
   });
 }
 
@@ -337,6 +414,7 @@ export type CartItem = {
   imageUrl: string | null;
   quantity: number;
   unitPriceMinor: number | null;
+  compareAtMinor?: number | null;
   lineTotalMinor: number | null;
   availableQuantity: number | null;
   issue: "UNAVAILABLE" | "NO_PRICE" | "OUT_OF_STOCK" | "NOT_ENOUGH_STOCK" | null;
@@ -422,6 +500,14 @@ export function changeCartQuantity(variantId: string, quantity: number) {
 
 export function removeFromCart(variantId: string) {
   return request<Cart>(`/v1/cart/items/${variantId}`, { method: "DELETE" });
+}
+
+export async function removeCartItems(variantIds: string[]) {
+  let cart = await getCart();
+  for (const variantId of variantIds) {
+    cart = await removeFromCart(variantId);
+  }
+  return cart;
 }
 
 export function placeOrder(addressId: string, idempotencyKey: string, paymentMethod: "COD" | "ONLINE") {
@@ -555,19 +641,30 @@ export type FulfilmentSummary = {
   pickedCount: number;
 };
 
+export type DeliveryDriver = {
+  userId: string;
+  email: string;
+  displayName: string;
+};
+
 export type Delivery = {
   deliveryId: string;
   orderId: string;
   orderNumber: string;
   fulfilmentId: string;
   status: string;
+  driverUserId: string | null;
   driverName: string | null;
   failureReason: string | null;
   paymentMethod: string | null;
+  /** Handover OTP required before mark delivered (every delivery). */
   codOtpRequired: boolean;
+  /** COD only: driver must confirm cash was collected. */
+  cashCollectedRequired: boolean;
   codOtpSent: boolean;
   codOtpEmailed: boolean;
-  /** Present after dispatch/resend when SMTP mail is off (local/dev). */
+  otpSmsSent: boolean;
+  /** Present after dispatch/resend when SMS/email did not deliver (local/dev). */
   codOtpCode: string | null;
   codOtpExpiresAt: string | null;
   createdAt: string;
@@ -591,6 +688,7 @@ export type DeliverySummary = {
   orderId: string;
   orderNumber: string;
   status: string;
+  driverUserId: string | null;
   driverName: string | null;
   recipientName: string;
   city: string;
@@ -656,22 +754,29 @@ export function createDelivery(fulfilmentId: string) {
   return request<Delivery>(`/v1/admin/deliveries/fulfilments/${fulfilmentId}`, { method: "POST" });
 }
 
-export function listDeliveries(status?: string, limit = 200) {
+export function listDeliveries(status?: string, limit = 200, driverUserId?: string) {
   const params = new URLSearchParams({ limit: String(limit) });
   if (status) {
     params.set("status", status);
   }
+  if (driverUserId) {
+    params.set("driverUserId", driverUserId);
+  }
   return request<DeliverySummary[]>(`/v1/admin/deliveries?${params}`);
+}
+
+export function listDeliveryDrivers() {
+  return request<DeliveryDriver[]>("/v1/admin/deliveries/drivers");
 }
 
 export function getDelivery(deliveryId: string) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}`);
 }
 
-export function assignDelivery(deliveryId: string, driverName: string) {
+export function assignDelivery(deliveryId: string, driverUserId: string) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}/assign`, {
     method: "POST",
-    body: JSON.stringify({ driverName }),
+    body: JSON.stringify({ driverUserId }),
   });
 }
 
@@ -679,10 +784,13 @@ export function dispatchDelivery(deliveryId: string) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}/dispatch`, { method: "POST" });
 }
 
-export function completeDelivery(deliveryId: string, otp?: string) {
+export function completeDelivery(deliveryId: string, otp?: string, cashCollected?: boolean) {
   return request<Delivery>(`/v1/admin/deliveries/${deliveryId}/complete`, {
     method: "POST",
-    body: JSON.stringify({ otp: otp || null }),
+    body: JSON.stringify({
+      otp: otp || null,
+      cashCollected: cashCollected === true,
+    }),
   });
 }
 
@@ -845,28 +953,33 @@ export type ImportResult = {
 };
 
 export async function importCatalogueCsv(file: File, retried = false): Promise<ImportResult> {
-  const token = accessToken();
-  const body = new FormData();
-  body.append("file", file);
-  const headers = new Headers();
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
-  }
-  const response = await fetch("/api/backend/v1/admin/catalogue/import", {
-    method: "POST",
-    headers,
-    body,
-  });
-  if (!response.ok) {
-    if (response.status === 401 && !retried) {
-      const refreshed = await refreshSession();
-      if (refreshed) {
-        return importCatalogueCsv(file, true);
-      }
-      redirectAdminToLogin();
+  startProcess();
+  try {
+    const token = accessToken();
+    const body = new FormData();
+    body.append("file", file);
+    const headers = new Headers();
+    if (token) {
+      headers.set("Authorization", `Bearer ${token}`);
     }
-    const errorBody = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
-    throw new ApiError(errorBody.message ?? "Import failed", response.status, errorBody.code);
+    const response = await fetch("/api/backend/v1/admin/catalogue/import", {
+      method: "POST",
+      headers,
+      body,
+    });
+    if (!response.ok) {
+      if (response.status === 401 && !retried) {
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          return importCatalogueCsv(file, true);
+        }
+        redirectAdminToLogin();
+      }
+      const errorBody = (await response.json().catch(() => ({}))) as { message?: string; code?: string };
+      throw new ApiError(errorBody.message ?? "Import failed", response.status, errorBody.code);
+    }
+    return response.json() as Promise<ImportResult>;
+  } finally {
+    stopProcess();
   }
-  return response.json() as Promise<ImportResult>;
 }

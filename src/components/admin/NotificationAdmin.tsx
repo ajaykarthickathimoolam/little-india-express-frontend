@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { ApiError, listAdminNotifications, type NotificationMessage } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 export function NotificationAdmin() {
@@ -76,12 +77,12 @@ export function NotificationAdmin() {
               </li>
             ))}
           </ul>
+          {pending && items.length === 0 && <ListSkeleton />}
           {items.length === 0 && !pending && (
             <p className="font-body text-body-md text-on-surface/70">No notifications yet. Place an order to generate one.</p>
           )}
         </>
       )}
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

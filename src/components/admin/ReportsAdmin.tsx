@@ -9,6 +9,7 @@ import {
   type DailySales,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import { formatCents } from "@/lib/money";
 import type { Session } from "@/lib/session";
 
@@ -107,7 +108,11 @@ export function ReportsAdmin() {
               )}
             </div>
 
-            {sales.length === 0 ? (
+            {pending && sales.length === 0 ? (
+              <div className="mt-4">
+                <AdminTableSkeleton rows={5} />
+              </div>
+            ) : sales.length === 0 ? (
               <p className="mt-3 font-body text-body-md text-on-surface/70">No sales recorded yet.</p>
             ) : (
               <div className="admin-table-wrap mt-4">
@@ -141,7 +146,11 @@ export function ReportsAdmin() {
               Cash still to collect, or collected cash that still needs settling on COD &amp; Cash.
             </p>
 
-            {cod.length === 0 ? (
+            {pending && cod.length === 0 ? (
+              <div className="mt-4">
+                <AdminTableSkeleton rows={4} />
+              </div>
+            ) : cod.length === 0 ? (
               <p className="mt-3 font-body text-body-md text-on-surface/70">No open cash items right now.</p>
             ) : (
               <div className="admin-table-wrap mt-4">
@@ -182,7 +191,6 @@ export function ReportsAdmin() {
         </>
       )}
 
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

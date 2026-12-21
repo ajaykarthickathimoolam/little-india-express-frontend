@@ -10,13 +10,16 @@ import {
   failDelivery,
   getDelivery,
   listDeliveries,
+  listDeliveryDrivers,
   listFulfilments,
   resendDeliveryOtp,
   type Delivery,
+  type DeliveryDriver,
   type DeliverySummary,
   type FulfilmentSummary,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 type DeliveryStatus = "PENDING_ASSIGNMENT" | "ASSIGNED" | "OUT_FOR_DELIVERY" | "DELIVERED" | "FAILED";
@@ -60,7 +63,7 @@ const statusCopy: Record<
   },
   OUT_FOR_DELIVERY: {
     label: "Out for delivery",
-    hint: "The driver is on the way. For cash orders, ask the customer for their email OTP before marking delivered.",
+    hint: "At the door, enter the customer's phone OTP. For cash-on-delivery, collect cash first, then mark delivered.",
     nextAction: "Confirm delivery",
     className: "bg-primary/15 text-primary",
   },
@@ -89,8 +92,11 @@ export function DeliveryAdmin() {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState<FulfilmentSummary[]>([]);
   const [items, setItems] = useState<DeliverySummary[]>([]);
+  const [drivers, setDrivers] = useState<DeliveryDriver[]>([]);
+  const [driverFilter, setDriverFilter] = useState("");
   const [detail, setDetail] = useState<Delivery | null>(null);
   const [otp, setOtp] = useState("");
+  const [cashCollected, setCashCollected] = useState(false);
   const [filter, setFilter] = useState<QueueFilter>("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -105,6 +111,7 @@ export function DeliveryAdmin() {
     if (!admin && !delivery) {
       setReady([]);
       setItems([]);
+      setDrivers([]);
       setDetail(null);
       return;
     }
@@ -112,14 +119,17 @@ export function DeliveryAdmin() {
     setError(null);
     try {
       if (admin) {
-        const [fulfilments, deliveries] = await Promise.all([
+        const [fulfilments, deliveries, driverList] = await Promise.all([
           listFulfilments("READY_FOR_DISPATCH", 200),
-          listDeliveries(undefined, 200),
+          listDeliveries(undefined, 200, driverFilter || undefined),
+          listDeliveryDrivers(),
         ]);
         setReady(fulfilments);
         setItems(deliveries);
+        setDrivers(driverList);
       } else {
         setReady([]);
+        setDrivers([]);
         setItems(await listDeliveries(undefined, 200));
       }
     } catch (caught) {
@@ -127,7 +137,7 @@ export function DeliveryAdmin() {
     } finally {
       setPending(false);
     }
-  }, []);
+  }, [driverFilter]);
 
   useAdminLoader(load);
 
@@ -145,17 +155,20 @@ export function DeliveryAdmin() {
   );
 
   const rows = useMemo(() => {
-    const readyRows: QueueRow[] = waitingReady.map((fulfilment) => ({ kind: "ready", fulfilment }));
+    const showReady = canManageQueue && !driverFilter;
+    const readyRows: QueueRow[] = showReady
+      ? waitingReady.map((fulfilment) => ({ kind: "ready", fulfilment }))
+      : [];
     const deliveryRows: QueueRow[] = items.map((item) => ({ kind: "delivery", item }));
 
     if (filter === "READY") {
-      return canManageQueue ? readyRows : [];
+      return readyRows;
     }
     if (filter === "") {
-      return canManageQueue ? [...readyRows, ...deliveryRows] : deliveryRows;
+      return [...readyRows, ...deliveryRows];
     }
     return deliveryRows.filter((row) => row.kind === "delivery" && row.item.status === filter);
-  }, [canManageQueue, filter, items, waitingReady]);
+  }, [canManageQueue, driverFilter, filter, items, waitingReady]);
 
   async function open(id: string) {
     setPending(true);
@@ -174,6 +187,7 @@ export function DeliveryAdmin() {
       }
       setDetail(next);
       setOtp(next.codOtpCode ?? "");
+      setCashCollected(false);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not load that delivery.");
     } finally {
@@ -183,17 +197,28 @@ export function DeliveryAdmin() {
 
   async function refresh() {
     if (canManageQueue) {
-      const [fulfilments, deliveries] = await Promise.all([
+      const [fulfilments, deliveries, driverList] = await Promise.all([
         listFulfilments("READY_FOR_DISPATCH", 200),
-        listDeliveries(undefined, 200),
+        listDeliveries(undefined, 200, driverFilter || undefined),
+        listDeliveryDrivers(),
       ]);
       setReady(fulfilments);
       setItems(deliveries);
+      setDrivers(driverList);
       return;
     }
     setReady([]);
+    setDrivers([]);
     setItems(await listDeliveries(undefined, 200));
   }
+
+  useEffect(() => {
+    if (!canManageQueue || !session) {
+      return;
+    }
+    void refresh().catch(() => undefined);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [driverFilter]);
 
   async function onCreate(fulfilmentId: string) {
     setPending(true);
@@ -230,8 +255,12 @@ export function DeliveryAdmin() {
     if (!detail) {
       return;
     }
-    const driverName = String(new FormData(event.currentTarget).get("driverName") || "");
-    await run(() => assignDelivery(detail.deliveryId, driverName));
+    const driverUserId = String(new FormData(event.currentTarget).get("driverUserId") || "");
+    if (!driverUserId) {
+      setError("Choose a delivery staff account.");
+      return;
+    }
+    await run(() => assignDelivery(detail.deliveryId, driverUserId));
   }
 
   function nextStep(item: DeliverySummary): (() => Promise<Delivery>) | "open" | null {
@@ -251,12 +280,17 @@ export function DeliveryAdmin() {
       return;
     }
     const code = otp.trim();
-    if (detail.codOtpRequired && !/^\d{6}$/.test(code)) {
-      setError("Enter the 6-digit delivery OTP before marking delivered.");
+    if (!/^\d{6}$/.test(code)) {
+      setError("Enter the 6-digit delivery OTP from the customer before marking delivered.");
       return;
     }
-    await run(() => completeDelivery(detail.deliveryId, detail.codOtpRequired ? code : undefined));
+    if (detail.cashCollectedRequired && !cashCollected) {
+      setError("Confirm you collected cash from the customer before marking this COD order delivered.");
+      return;
+    }
+    await run(() => completeDelivery(detail.deliveryId, code, detail.cashCollectedRequired ? cashCollected : false));
     setOtp("");
+    setCashCollected(false);
   }
 
   return (
@@ -265,8 +299,8 @@ export function DeliveryAdmin() {
         <h1 className="font-headline text-headline-lg text-on-surface">Delivery</h1>
         <p className="mt-2 max-w-prose font-body text-body-lg text-on-surface/80">
           {canManageQueue
-            ? "Packed orders that are ready for dispatch wait here. Create the delivery, assign a driver, then mark out for delivery. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."
-            : "See assigned stops, mark them out for delivery, and complete or fail them. Cash-on-delivery stops need the customer's email OTP before you can mark them delivered."}
+            ? "Packed orders that are ready for dispatch wait here. Create the delivery, assign a delivery staff account, then mark out for delivery. At the door the driver must enter the customer's phone OTP. For cash-on-delivery, collect cash first, then mark delivered."
+            : "Only stops assigned to your account appear here. At the door enter the customer's phone OTP to mark delivered. For cash-on-delivery, collect cash first, confirm it, then mark delivered."}
         </p>
       </header>
 
@@ -278,44 +312,67 @@ export function DeliveryAdmin() {
 
       {canOperate && (
         <>
-          <div className="flex flex-wrap gap-2">
-            {visibleFilters.map((item) => (
-              <button
-                key={item.value || "ALL"}
-                type="button"
-                onClick={() => setFilter(item.value)}
-                className={`rounded-full border px-4 py-1.5 font-body text-label-md ${
-                  filter === item.value
-                    ? "border-primary bg-primary text-on-primary"
-                    : "border-outline bg-surface-card hover:border-primary"
-                }`}
-              >
-                {item.label}
-              </button>
-            ))}
+          <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <div className="flex flex-wrap gap-2">
+              {visibleFilters.map((item) => (
+                <button
+                  key={item.value || "ALL"}
+                  type="button"
+                  onClick={() => setFilter(item.value)}
+                  className={`rounded-full border px-4 py-1.5 font-body text-label-md ${
+                    filter === item.value
+                      ? "border-primary bg-primary text-on-primary"
+                      : "border-outline bg-surface-card hover:border-primary"
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+            {canManageQueue && (
+              <label className="flex min-w-[14rem] flex-col gap-1">
+                <span className="font-label text-label-sm uppercase tracking-[0.08em] text-muted">Driver queue</span>
+                <select
+                  value={driverFilter}
+                  onChange={(event) => setDriverFilter(event.target.value)}
+                  className="field py-2"
+                >
+                  <option value="">All drivers</option>
+                  {drivers.map((driver) => (
+                    <option key={driver.userId} value={driver.userId}>
+                      {driver.displayName} · {driver.email}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
           </div>
 
           {detail && (
             <DeliveryDetailsModal
               detail={detail}
+              drivers={drivers}
               otp={otp}
+              cashCollected={cashCollected}
               pending={pending}
               canManageQueue={canManageQueue}
               error={error}
               onOtpChange={setOtp}
+              onCashCollectedChange={setCashCollected}
               onClose={() => {
                 setDetail(null);
                 setOtp("");
+                setCashCollected(false);
               }}
               onAssign={onAssign}
               onDispatch={() => void run(() => dispatchDelivery(detail.deliveryId))}
-              onComplete={() => void run(() => completeDelivery(detail.deliveryId))}
               onFail={() => void run(() => failDelivery(detail.deliveryId, "Customer not available"))}
               onCompleteWithOtp={onCompleteWithOtp}
               onResendOtp={() => void run(() => resendDeliveryOtp(detail.deliveryId))}
             />
           )}
 
+          {pending && rows.length === 0 && <AdminTableSkeleton />}
           {rows.length === 0 && !pending && (
             <p className="card p-gutter-md font-body text-body-md text-on-surface/80">
               {canManageQueue && (filter === "READY" || filter === "")
@@ -378,7 +435,13 @@ export function DeliveryAdmin() {
                         <td>
                           {row.item.recipientName}, {row.item.city}
                         </td>
-                        <td>{row.item.driverName ?? "—"}</td>
+                        <td>
+                          {row.item.driverName ? (
+                            <span className="font-body text-body-md text-on-surface">{row.item.driverName}</span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
                         <td className="actions">
                           <div className="flex flex-wrap gap-2">
                             <button
@@ -419,7 +482,6 @@ export function DeliveryAdmin() {
         </>
       )}
 
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }
@@ -433,29 +495,33 @@ function StatusBadge({ status }: { status: DeliveryStatus }) {
 
 function DeliveryDetailsModal({
   detail,
+  drivers,
   otp,
+  cashCollected,
   pending,
   canManageQueue,
   error,
   onOtpChange,
+  onCashCollectedChange,
   onClose,
   onAssign,
   onDispatch,
-  onComplete,
   onFail,
   onCompleteWithOtp,
   onResendOtp,
 }: {
   detail: Delivery;
+  drivers: DeliveryDriver[];
   otp: string;
+  cashCollected: boolean;
   pending: boolean;
   canManageQueue: boolean;
   error: string | null;
   onOtpChange: (value: string) => void;
+  onCashCollectedChange: (value: boolean) => void;
   onClose: () => void;
   onAssign: (event: FormEvent<HTMLFormElement>) => void;
   onDispatch: () => void;
-  onComplete: () => void;
   onFail: () => void;
   onCompleteWithOtp: (event: FormEvent<HTMLFormElement>) => void;
   onResendOtp: () => void;
@@ -533,12 +599,21 @@ function DeliveryDetailsModal({
           )}
 
           {canManageQueue && detail.status === "PENDING_ASSIGNMENT" && (
-            <form onSubmit={onAssign} className="mt-5 flex flex-wrap items-end gap-3">
-              <label className="flex min-w-48 flex-1 flex-col gap-1">
-                <span className="font-label text-label-md text-on-surface">Driver name</span>
-                <input name="driverName" required className="field" placeholder="Ravi Kumar" />
+            <form onSubmit={onAssign} className="mt-5 flex flex-col gap-3">
+              <label className="flex flex-col gap-1">
+                <span className="font-label text-label-md text-on-surface">Assign delivery staff</span>
+                <select name="driverUserId" required defaultValue="" className="field">
+                  <option value="" disabled>
+                    {drivers.length === 0 ? "No delivery staff yet — create one under Staff & roles" : "Choose a driver"}
+                  </option>
+                  {drivers.map((driver) => (
+                    <option key={driver.userId} value={driver.userId}>
+                      {driver.displayName} · {driver.email}
+                    </option>
+                  ))}
+                </select>
               </label>
-              <button type="submit" disabled={pending} className="btn-primary px-4 py-2 text-label-md">
+              <button type="submit" disabled={pending || drivers.length === 0} className="btn-primary w-fit px-4 py-2 text-label-md">
                 Assign driver
               </button>
             </form>
@@ -548,11 +623,6 @@ function DeliveryDetailsModal({
             {detail.status === "ASSIGNED" && (
               <button type="button" disabled={pending} onClick={onDispatch} className="btn-primary px-3 py-2 text-label-md">
                 Mark out for delivery
-              </button>
-            )}
-            {detail.status === "OUT_FOR_DELIVERY" && !detail.codOtpRequired && (
-              <button type="button" disabled={pending} onClick={onComplete} className="btn-primary px-3 py-2 text-label-md">
-                Mark delivered
               </button>
             )}
             {detail.status === "OUT_FOR_DELIVERY" && (
@@ -567,19 +637,26 @@ function DeliveryDetailsModal({
             )}
           </div>
 
-          {detail.status === "OUT_FOR_DELIVERY" && detail.codOtpRequired && (
+          {detail.status === "OUT_FOR_DELIVERY" && (
             <form onSubmit={onCompleteWithOtp} className="mt-5 flex flex-col gap-3 rounded-xl border border-outline bg-surface p-4">
               <div>
-                <h3 className="font-headline text-title-md text-on-surface">Confirm with customer OTP</h3>
+                <h3 className="font-headline text-title-md text-on-surface">Confirm handover</h3>
                 <p className="mt-1 font-body text-body-md text-on-surface/80">
-                  {detail.codOtpEmailed
-                    ? "Ask the customer for the 6-digit code emailed when this stop went out for delivery."
-                    : detail.codOtpCode
-                      ? "Customer email is not configured (MAIL_ENABLED=false). Use the code below for this COD handover."
-                      : detail.codOtpSent
-                        ? "OTP was generated, but email is off. Click Resend OTP to show the code here."
-                        : "Click Resend OTP to generate a handover code."}
+                  {detail.otpSmsSent
+                    ? "Ask the customer for the 6-digit code sent to their phone, then enter it here."
+                    : detail.codOtpEmailed
+                      ? "Ask the customer for the 6-digit code sent to their email, then enter it here."
+                      : detail.codOtpCode
+                        ? "SMS/email are off locally. Use the code below for this handover (production sends it to the customer phone)."
+                        : detail.codOtpSent
+                          ? "OTP was generated. Click Resend OTP to show the code here when SMS/email are off."
+                          : "Click Resend OTP to generate a handover code for the customer phone."}
                 </p>
+                {detail.cashCollectedRequired && (
+                  <p className="mt-2 font-body text-body-md text-on-surface">
+                    Cash on delivery — collect payment before handing over the order.
+                  </p>
+                )}
                 {detail.codOtpCode && (
                   <p className="mt-2 font-mono text-title-md tracking-[0.2em] text-primary">Code {detail.codOtpCode}</p>
                 )}
@@ -589,9 +666,22 @@ function DeliveryDetailsModal({
                   </p>
                 )}
               </div>
+              {detail.cashCollectedRequired && (
+                <label className="flex items-start gap-3 rounded-lg border border-outline bg-surface-card px-3 py-3">
+                  <input
+                    type="checkbox"
+                    checked={cashCollected}
+                    onChange={(event) => onCashCollectedChange(event.target.checked)}
+                    className="mt-1 h-4 w-4 accent-primary"
+                  />
+                  <span className="font-body text-body-md text-on-surface">
+                    I received the cash payment from the customer
+                  </span>
+                </label>
+              )}
               <div className="flex flex-wrap items-end gap-3">
                 <label className="flex flex-col gap-1">
-                  <span className="font-label text-label-md text-on-surface">Delivery OTP</span>
+                  <span className="font-label text-label-md text-on-surface">Customer OTP</span>
                   <input
                     value={otp}
                     onChange={(event) => onOtpChange(event.target.value.replace(/\D/g, "").slice(0, 6))}
@@ -606,7 +696,11 @@ function DeliveryDetailsModal({
                 </label>
                 <button
                   type="submit"
-                  disabled={pending || otp.trim().length !== 6}
+                  disabled={
+                    pending ||
+                    otp.trim().length !== 6 ||
+                    (detail.cashCollectedRequired && !cashCollected)
+                  }
                   className="btn-primary px-4 py-2 text-label-md"
                 >
                   Mark delivered

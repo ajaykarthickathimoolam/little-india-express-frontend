@@ -16,7 +16,7 @@ export function safeNextPath(next?: string | null) {
 
 export function signInHref(next?: string | null) {
   const path = safeNextPath(next);
-  return path ? `/account?next=${encodeURIComponent(path)}` : "/account";
+  return path ? `/login?next=${encodeURIComponent(path)}` : "/login";
 }
 
 export function currentPath() {

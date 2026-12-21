@@ -4,6 +4,7 @@ const REFRESH_TOKEN_KEY = "lie.refreshToken";
 export type Session = {
   accessToken: string;
   refreshToken: string;
+  userId: string | null;
   roles: string[];
 };
 
@@ -16,7 +17,7 @@ export function readSession(): Session | null {
   if (!accessToken || !refreshToken) {
     return null;
   }
-  return { accessToken, refreshToken, roles: rolesOf(accessToken) };
+  return { accessToken, refreshToken, userId: userIdOf(accessToken), roles: rolesOf(accessToken) };
 }
 
 export function saveSession(accessToken: string, refreshToken: string) {
@@ -33,15 +34,25 @@ export function accessToken(): string | null {
   return readSession()?.accessToken ?? null;
 }
 
-function rolesOf(token: string): string[] {
+function payloadOf(token: string): Record<string, unknown> | null {
   const payload = token.split(".")[1];
   if (!payload) {
-    return [];
+    return null;
   }
   try {
-    const json = JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as { roles?: unknown };
-    return Array.isArray(json.roles) ? json.roles.filter((role): role is string => typeof role === "string") : [];
+    return JSON.parse(atob(payload.replace(/-/g, "+").replace(/_/g, "/"))) as Record<string, unknown>;
   } catch {
-    return [];
+    return null;
   }
+}
+
+function userIdOf(token: string): string | null {
+  const json = payloadOf(token);
+  return typeof json?.sub === "string" ? json.sub : null;
+}
+
+function rolesOf(token: string): string[] {
+  const json = payloadOf(token);
+  const roles = json?.roles;
+  return Array.isArray(roles) ? roles.filter((role): role is string => typeof role === "string") : [];
 }

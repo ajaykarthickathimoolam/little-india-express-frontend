@@ -1,4 +1,4 @@
-import { redirect } from "next/navigation";
+import { AccountPanel } from "@/components/account/AccountPanel";
 
 export default async function LoginPage({
   searchParams,
@@ -6,8 +6,5 @@ export default async function LoginPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
-  if (next) {
-    redirect(`/account?next=${encodeURIComponent(next)}`);
-  }
-  redirect("/account");
+  return <AccountPanel nextPath={next ?? null} mode="login" />;
 }

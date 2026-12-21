@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { ApiError, listCustomers, type CustomerSummary } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 export function CustomerList() {
@@ -38,7 +39,7 @@ export function CustomerList() {
           Shoppers who have registered. This list is read-only.
         </p>
       </header>
-      {pending && <p className="font-body text-body-md">Loading customers…</p>}
+      {pending && customers.length === 0 && <ListSkeleton />}
       {error && (
         <p className="card p-gutter-md font-body text-body-md" role="alert">
           {error}

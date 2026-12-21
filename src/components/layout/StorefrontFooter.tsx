@@ -1,49 +1,97 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { FooterFlagWaves } from "@/components/ui/FlagWaves";
 
 export function StorefrontFooter() {
   return (
-    <footer>
-      <section id="story" className="brand-panel text-on-primary">
-        <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:gap-10 sm:px-8 sm:py-16 md:grid-cols-3">
-          {[
-            {
-              n: "01",
-              title: "Picked with care",
-              body: "We stock trusted brands and everyday staples you actually cook with — from fragrant rice to whole spices.",
-            },
-            {
-              n: "02",
-              title: "Ready when you are",
-              body: "Order ahead for easy pickup or neighbourhood delivery, so dinner still tastes like home.",
-            },
-            {
-              n: "03",
-              title: "Neighbors first",
-              body: "A warm, independent grocer rooted in our local community — not a faceless warehouse.",
-            },
-          ].map((item) => (
-            <div key={item.n}>
-              <p className="font-label text-label-sm text-gold">{item.n}</p>
-              <h2 className="mt-3 font-headline text-headline-sm text-on-primary">{item.title}</h2>
-              <p className="mt-3 max-w-sm font-body text-body-md text-on-primary/80">{item.body}</p>
-            </div>
-          ))}
+    <footer className="relative mt-auto overflow-hidden bg-navy text-white">
+      <FooterFlagWaves />
+      <div className="relative z-10 mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-8 md:grid-cols-4">
+        <div>
+          <BrandMark light compact />
+          <p className="mt-4 max-w-xs font-body text-body-md text-white/75">
+            Bringing India closer to you. Everyday Indian groceries, packed with care and delivered to your door.
+          </p>
         </div>
-      </section>
-      <div className="border-t border-outline bg-surface-card">
-        <div className="mx-auto flex max-w-6xl flex-col gap-4 px-4 py-6 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between sm:px-8">
-          <BrandMark compact />
-          <p className="font-body text-body-sm text-muted">Fresh finds, warm service, and a little more masala.</p>
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-            <Link href="/orders" className="font-label text-label-md text-muted hover:text-primary">
-              Orders
+        <div>
+          <h2 className="font-headline text-title-md text-white">Quick Links</h2>
+          <ul className="mt-4 flex flex-col gap-2 font-body text-body-md text-white/80">
+            <li>
+              <Link href="/" className="hover:text-primary">
+                Home
+              </Link>
+            </li>
+            <li>
+              <Link href="/categories" className="hover:text-primary">
+                Categories
+              </Link>
+            </li>
+            <li>
+              <Link href="/offers" className="hover:text-primary">
+                Offers
+              </Link>
+            </li>
+            <li>
+              <Link href="/about" className="hover:text-primary">
+                About Us
+              </Link>
+            </li>
+            <li>
+              <Link href="/contact" className="hover:text-primary">
+                Contact
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="font-headline text-title-md text-white">Customer Care</h2>
+          <ul className="mt-4 flex flex-col gap-2 font-body text-body-md text-white/80">
+            <li>
+              <Link href="/track" className="hover:text-primary">
+                Track Order
+              </Link>
+            </li>
+            <li>
+              <Link href="/faqs" className="hover:text-primary">
+                FAQs
+              </Link>
+            </li>
+            <li>
+              <Link href="/orders" className="hover:text-primary">
+                My Orders
+              </Link>
+            </li>
+            <li>
+              <Link href="/account" className="hover:text-primary">
+                My Account
+              </Link>
+            </li>
+            <li>
+              <Link href="/admin/login" className="hover:text-primary">
+                Owner sign in
+              </Link>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h2 className="font-headline text-title-md text-white">Stay in touch</h2>
+          <p className="mt-4 font-body text-body-md text-white/75">
+            Newsletter signup is not available yet. Browse the pantry or contact the store for help with an order.
+          </p>
+          <Link href="/contact" className="btn-primary mt-4 inline-flex">
+            Contact us
+          </Link>
+        </div>
+      </div>
+      <div className="relative z-10 border-t border-white/10">
+        <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 font-body text-body-sm text-white/70 sm:flex-row sm:items-center sm:justify-between sm:px-8">
+          <p>© {new Date().getFullYear()} Little India Express. All Rights Reserved.</p>
+          <div className="flex gap-4">
+            <Link href="/faqs" className="hover:text-white">
+              FAQs
             </Link>
-            <Link href="/track" className="font-label text-label-md text-muted hover:text-primary">
-              Track
-            </Link>
-            <Link href="/admin/login" className="font-label text-label-md text-primary">
-              Owner sign in
+            <Link href="/about" className="hover:text-white">
+              About
             </Link>
           </div>
         </div>
