@@ -1,7 +1,13 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { ApiError, listAdminNotifications, type NotificationMessage } from "@/lib/api";
+import {
+  ApiError,
+  getNotificationChannels,
+  listAdminNotifications,
+  type NotificationChannelStatus,
+  type NotificationMessage,
+} from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
 import { ListSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
@@ -9,6 +15,7 @@ import type { Session } from "@/lib/session";
 export function NotificationAdmin() {
   const [session, setSession] = useState<Session | null>(null);
   const [items, setItems] = useState<NotificationMessage[]>([]);
+  const [channels, setChannels] = useState<NotificationChannelStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const isAdmin = Boolean(session?.roles.includes("ADMIN"));
@@ -17,12 +24,15 @@ export function NotificationAdmin() {
     setSession(next);
     if (!next?.roles.includes("ADMIN")) {
       setItems([]);
+      setChannels(null);
       return;
     }
     setPending(true);
     setError(null);
     try {
-      setItems(await listAdminNotifications());
+      const [nextItems, nextChannels] = await Promise.all([listAdminNotifications(), getNotificationChannels()]);
+      setItems(nextItems);
+      setChannels(nextChannels);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Notifications could not be loaded.");
     } finally {
@@ -37,9 +47,27 @@ export function NotificationAdmin() {
       <header>
         <h1 className="font-headline text-headline-lg">Notifications</h1>
         <p className="mt-2 max-w-prose font-body text-body-lg text-on-surface/80">
-          Shopper messages generated from order and delivery events. Sends use a local stub channel for now.
+          Order and delivery messages sent by email and SMS. Local mode records each message without sending it.
         </p>
       </header>
+      {channels && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <ChannelCard
+            label="Email"
+            enabled={channels.mailEnabled}
+            provider={channels.mailProvider}
+            liveHint="Sending through the configured mail provider."
+            localHint="Mail is off. Messages are stored here and logged."
+          />
+          <ChannelCard
+            label="SMS"
+            enabled={channels.smsEnabled}
+            provider={channels.smsProvider}
+            liveHint="Sending through the configured SMS provider."
+            localHint="SMS is off. Messages are stored here and logged."
+          />
+        </div>
+      )}
       {error && (
         <p className="card p-gutter-md font-body text-body-md" role="alert">
           {error}
@@ -70,6 +98,9 @@ export function NotificationAdmin() {
                     <p className="mt-1 font-body text-body-sm text-on-surface/70">
                       To {item.recipient} · {new Date(item.createdAt).toLocaleString()}
                     </p>
+                    {item.detail && (
+                      <p className="mt-1 font-body text-body-sm text-on-surface/70">{item.detail}</p>
+                    )}
                     <p className="mt-2 max-w-prose font-body text-body-md text-on-surface/80">{item.body}</p>
                   </div>
                   <span className="font-body text-label-md">{item.channel}</span>
@@ -84,5 +115,31 @@ export function NotificationAdmin() {
         </>
       )}
     </div>
+  );
+}
+
+function ChannelCard({
+  label,
+  enabled,
+  provider,
+  liveHint,
+  localHint,
+}: {
+  label: string;
+  enabled: boolean;
+  provider: string;
+  liveHint: string;
+  localHint: string;
+}) {
+  return (
+    <section className="card p-gutter-md">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-headline text-title-md">{label}</h2>
+        <span className={`rounded-full px-2.5 py-1 font-label text-label-sm ${enabled ? "bg-secondary/10 text-secondary" : "bg-surface text-muted"}`}>
+          {enabled ? provider : "Local log"}
+        </span>
+      </div>
+      <p className="mt-2 font-body text-body-sm text-on-surface/80">{enabled ? liveHint : localHint}</p>
+    </section>
   );
 }

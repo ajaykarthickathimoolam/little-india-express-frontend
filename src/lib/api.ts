@@ -819,15 +819,27 @@ export type NotificationMessage = {
   subject: string;
   body: string;
   status: string;
+  detail: string | null;
   orderId: string | null;
   orderNumber: string | null;
   createdAt: string;
   updatedAt: string;
 };
 
+export type NotificationChannelStatus = {
+  mailEnabled: boolean;
+  mailProvider: string;
+  smsEnabled: boolean;
+  smsProvider: string;
+};
+
 export function listAdminNotifications(limit = 50) {
   const query = new URLSearchParams({ limit: String(limit) }).toString();
   return request<NotificationMessage[]>(`/v1/admin/notifications?${query}`);
+}
+
+export function getNotificationChannels() {
+  return request<NotificationChannelStatus>("/v1/admin/notifications/channels");
 }
 
 export type DashboardStats = {
