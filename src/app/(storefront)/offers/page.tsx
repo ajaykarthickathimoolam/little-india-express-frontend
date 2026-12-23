@@ -1,7 +1,12 @@
 import { GroceryCatalogue } from "@/components/store/GroceryCatalogue";
 import { HomePageWaves } from "@/components/ui/FlagWaves";
 
-export default function OffersPage() {
+export default async function OffersPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ category?: string; q?: string }>;
+}) {
+  const { category, q } = await searchParams;
   return (
     <>
       <section className="relative overflow-hidden bg-navy">
@@ -18,10 +23,10 @@ export default function OffersPage() {
           </p>
         </div>
       </section>
-      <div className="relative overflow-hidden bg-[#f6f7f4]">
+      <div className="relative bg-[#f6f7f4]">
         <HomePageWaves />
         <div className="page-shell relative z-10">
-          <GroceryCatalogue embedded saleOnly />
+          <GroceryCatalogue embedded saleOnly initialCategory={category || null} initialQuery={q || ""} />
         </div>
       </div>
     </>

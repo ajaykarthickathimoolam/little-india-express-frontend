@@ -1,12 +1,10 @@
 import Link from "next/link";
 import { BrandMark } from "@/components/ui/BrandMark";
-import { FooterFlagWaves } from "@/components/ui/FlagWaves";
 
 export function StorefrontFooter() {
   return (
-    <footer className="relative mt-auto overflow-hidden bg-navy text-white">
-      <FooterFlagWaves />
-      <div className="relative z-10 mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-8 md:grid-cols-4">
+    <footer className="mt-auto bg-navy text-white">
+      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-8 md:grid-cols-4">
         <div>
           <BrandMark light compact />
           <p className="mt-4 max-w-xs font-body text-body-md text-white/75">
@@ -83,7 +81,7 @@ export function StorefrontFooter() {
           </Link>
         </div>
       </div>
-      <div className="relative z-10 border-t border-white/10">
+      <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-6xl flex-col gap-2 px-4 py-4 font-body text-body-sm text-white/70 sm:flex-row sm:items-center sm:justify-between sm:px-8">
           <p>© {new Date().getFullYear()} Little India Express. All Rights Reserved.</p>
           <div className="flex gap-4">

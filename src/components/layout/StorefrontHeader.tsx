@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { FormEvent, Suspense, useEffect, useState } from "react";
+import { FormEvent, Suspense, useEffect, useRef, useState } from "react";
 import { BrandMark } from "@/components/ui/BrandMark";
 import { RouteLoadingBar } from "@/components/ui/RouteLoadingBar";
-import { getCart } from "@/lib/api";
+import { getCart, listCategories, type Category } from "@/lib/api";
 import { onCartChanged, openBasket } from "@/lib/cart-events";
 import { readSession } from "@/lib/session";
 
@@ -24,15 +24,34 @@ function isActive(pathname: string, match: string) {
   return pathname === match || pathname.startsWith(`${match}/`);
 }
 
+function cataloguePath(pathname: string) {
+  return pathname === "/offers" || pathname.startsWith("/offers/") ? "/offers" : "/groceries";
+}
+
+function catalogueHref(pathname: string, searchParams: URLSearchParams, next: { q?: string; category?: string }) {
+  const params = new URLSearchParams();
+  const q = next.q ?? searchParams.get("q") ?? "";
+  const category = next.category ?? searchParams.get("category") ?? "";
+  if (q.trim()) {
+    params.set("q", q.trim());
+  }
+  if (category) {
+    params.set("category", category);
+  }
+  const query = params.toString();
+  const base = cataloguePath(pathname);
+  return query ? `${base}?${query}` : base;
+}
+
 function MobileSearch() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const needle = query.trim();
-    router.push(needle ? `/groceries?q=${encodeURIComponent(needle)}` : "/groceries");
+    router.push(catalogueHref(pathname, searchParams, { q: query }));
   }
 
   return (
@@ -56,6 +75,7 @@ function MobileSearch() {
 
 function HeaderSearch() {
   const router = useRouter();
+  const pathname = usePathname();
   const searchParams = useSearchParams();
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
 
@@ -65,8 +85,7 @@ function HeaderSearch() {
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const needle = query.trim();
-    router.push(needle ? `/groceries?q=${encodeURIComponent(needle)}` : "/groceries");
+    router.push(catalogueHref(pathname, searchParams, { q: query }));
   }
 
   return (
@@ -88,15 +107,82 @@ function HeaderSearch() {
   );
 }
 
+function CategoryFilter({ compact = false }: { compact?: boolean }) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const selected = searchParams.get("category") ?? "";
+
+  useEffect(() => {
+    let cancelled = false;
+    listCategories()
+      .then((next) => {
+        if (!cancelled) {
+          setCategories(next);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setCategories([]);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <label className={compact ? "shrink-0" : "hidden shrink-0 md:block"}>
+      <span className="sr-only">Category filter</span>
+      <select
+        value={selected}
+        aria-label="Category filter"
+        onChange={(event) => {
+          router.push(catalogueHref(pathname, searchParams, { category: event.target.value }));
+        }}
+        className={`field w-auto rounded-full py-2 pl-3 pr-8 font-label text-label-md ${
+          compact ? "max-w-[7.25rem]" : "max-w-[11rem]"
+        }`}
+      >
+        <option value="">All</option>
+        {selected && !categories.some((category) => category.slug === selected) && (
+          <option value={selected}>{selected}</option>
+        )}
+        {categories.map((category) => (
+          <option key={category.categoryId} value={category.slug}>
+            {category.name}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
 export function StorefrontHeader() {
   const pathname = usePathname();
   const [count, setCount] = useState(0);
   const [menuOpen, setMenuOpen] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const headerRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setMenuOpen(false);
   }, [pathname]);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) {
+      return;
+    }
+    const sync = () => {
+      document.documentElement.style.setProperty("--storefront-header-height", `${header.offsetHeight}px`);
+    };
+    sync();
+    const observer = new ResizeObserver(sync);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!menuOpen) {
@@ -143,7 +229,7 @@ export function StorefrontHeader() {
   }, [pathname]);
 
   return (
-    <header className="sticky top-0 z-30 bg-white shadow-soft">
+    <header ref={headerRef} className="sticky top-0 z-30 bg-white shadow-soft">
       <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-2.5 sm:gap-4 sm:px-8">
         <BrandMark compact />
         <nav aria-label="Primary navigation" className="hidden items-center gap-1 lg:flex">
@@ -165,6 +251,9 @@ export function StorefrontHeader() {
         </nav>
         <Suspense fallback={<div className="hidden min-w-0 flex-1 md:block" />}>
           <HeaderSearch />
+        </Suspense>
+        <Suspense fallback={null}>
+          <CategoryFilter />
         </Suspense>
         <div className="ml-auto flex shrink-0 items-center gap-1">
           <Link
@@ -203,9 +292,14 @@ export function StorefrontHeader() {
           </button>
         </div>
       </div>
-      <div className="border-t border-outline px-4 py-2 md:hidden">
+      <div className="flex items-center gap-2 border-t border-outline px-4 py-2 md:hidden">
+        <div className="min-w-0 flex-1">
+          <Suspense fallback={null}>
+            <MobileSearch />
+          </Suspense>
+        </div>
         <Suspense fallback={null}>
-          <MobileSearch />
+          <CategoryFilter compact />
         </Suspense>
       </div>
       <RouteLoadingBar />

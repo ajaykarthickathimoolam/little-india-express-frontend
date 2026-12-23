@@ -18,7 +18,6 @@ import {
 import { currentPath, savePendingAdd, signInHref } from "@/lib/auth-redirect";
 import { notifyCartChanged, openBasket } from "@/lib/cart-events";
 import { readSession } from "@/lib/session";
-import { CategoryCircles } from "@/components/store/CategoryCircles";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { productOnSale } from "@/lib/sale-price";
@@ -42,7 +41,6 @@ export function GroceryCatalogue({
   saleOnly?: boolean;
 }) {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [categoriesReady, setCategoriesReady] = useState(false);
   const [selected, setSelected] = useState<string | null>(initialCategory);
   const [query, setQuery] = useState(initialQuery);
   const [shelf, setShelf] = useState<Shelf | null>(null);
@@ -56,8 +54,7 @@ export function GroceryCatalogue({
   useEffect(() => {
     listCategories()
       .then(setCategories)
-      .catch(() => setCategories([]))
-      .finally(() => setCategoriesReady(true));
+      .catch(() => setCategories([]));
   }, []);
 
   useEffect(() => {
@@ -70,10 +67,6 @@ export function GroceryCatalogue({
       return;
     }
     shelfRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    const selectedButton = document.querySelector<HTMLButtonElement>(
-      `nav[aria-label="Shop by category"] button[data-category="${selected ?? "all"}"]`,
-    );
-    selectedButton?.scrollIntoView({ block: "nearest" });
   }, [selected]);
 
   useEffect(() => {
@@ -156,31 +149,8 @@ export function GroceryCatalogue({
   const selectedName = categories.find((category) => category.slug === selected)?.name ?? "All groceries";
 
   return (
-    <div className="grid min-w-0 max-w-full gap-4 lg:grid-cols-[16rem_1fr] lg:gap-8">
-      <div className="sticky top-[7.9rem] z-20 -mx-4 min-w-0 max-w-[100vw] overflow-hidden border-b border-outline bg-white px-4 py-3 lg:hidden">
-        <CategoryCircles
-          categories={categories}
-          ready={categoriesReady}
-          selected={selected}
-          onSelect={setSelected}
-          showAll
-        />
-      </div>
-      <aside className="card sticky top-[5.25rem] hidden max-h-[calc(100dvh-6.25rem)] self-start overflow-y-auto p-4 lg:block">
-        <h2 className="font-headline text-title-md text-navy">Shop by category</h2>
-        <div className="mt-3">
-          <CategoryCircles
-            categories={categories}
-            ready={categoriesReady}
-            selected={selected}
-            onSelect={setSelected}
-            showAll
-            layout="stack"
-          />
-        </div>
-      </aside>
-
-      <div ref={shelfRef} className="flex min-w-0 scroll-mt-40 flex-col gap-4 lg:scroll-mt-24 lg:gap-6">
+    <div className="min-w-0 max-w-full">
+      <div ref={shelfRef} className="flex min-w-0 scroll-mt-[calc(var(--storefront-header-height)+1rem)] flex-col gap-4 lg:gap-6">
         <header className={embedded ? "sr-only" : undefined}>
           <p className="font-body text-body-sm text-muted">
             <Link href="/" className="hover:text-primary">
@@ -220,7 +190,7 @@ export function GroceryCatalogue({
         )}
 
         {shelf && visible.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-5 xl:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
             {visible.map((product) => (
               <ProductCard
                 key={product.productId}

@@ -5,6 +5,13 @@
 :root {
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --storefront-header-height: 7.9rem;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --storefront-header-height: 4.375rem;
+  }
 }
 
 body {
@@ -94,17 +101,6 @@ body {
       rgba(52, 132, 198, 0.42) 52%,
       rgba(19, 110, 48, 0.10) 74%,
       rgba(19, 110, 48, 0.16) 100%
-    );
-  }
-
-  .hero-photo-wash {
-    background: linear-gradient(
-      90deg,
-      rgba(122, 46, 14, 0.92) 0%,
-      rgba(154, 52, 18, 0.78) 30%,
-      rgba(194, 65, 12, 0.42) 54%,
-      rgba(120, 53, 15, 0.12) 76%,
-      rgba(120, 53, 15, 0.04) 100%
     );
   }
 

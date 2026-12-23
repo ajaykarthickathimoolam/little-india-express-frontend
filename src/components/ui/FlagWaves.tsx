@@ -67,15 +67,6 @@ export function HeroGreenWave({ className = "" }: { className?: string }) {
   );
 }
 
-export function FooterFlagWaves() {
-  return (
-    <>
-      <SaffronWave className="pointer-events-none absolute right-0 top-0 h-10 w-56 sm:h-12 sm:w-80" />
-      <GreenWave className="pointer-events-none absolute bottom-0 left-0 h-12 w-44 sm:h-14 sm:w-56" />
-    </>
-  );
-}
-
 export function HomePageWaves() {
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
