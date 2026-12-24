@@ -27,12 +27,14 @@ const HOP_BY_HOP = new Set([
 ]);
 
 function backendBaseUrl(): string {
-  const raw =
-    process.env.BACKEND_URL?.trim() ||
-    (process.env.NODE_ENV === "production"
-      ? "https://little-india-express-backend.onrender.com"
-      : "http://localhost:8080");
-  return raw.replace(/\/$/, "");
+  const configured = process.env.BACKEND_URL?.trim();
+  if (configured) {
+    return configured.replace(/\/$/, "");
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("BACKEND_URL is not set");
+  }
+  return "http://localhost:8080";
 }
 
 async function proxy(request: NextRequest, pathParts: string[]): Promise<NextResponse> {
