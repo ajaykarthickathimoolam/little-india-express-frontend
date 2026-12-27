@@ -1,42 +1,39 @@
 import Link from "next/link";
-import { GroceryCatalogue } from "@/components/store/GroceryCatalogue";
+import { HomeSections } from "@/components/store/HomeSections";
 
 export default function HomePage() {
   return (
     <>
-      <section className="relative min-h-[70vh] overflow-hidden bg-primary sm:min-h-[78vh]">
+      <section className="relative min-h-[62vh] overflow-hidden bg-[#0b1a33] sm:min-h-[70vh]">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/hero-spices.jpg"
+          src="/images/hero-taj.jpg"
           alt=""
-          className="absolute inset-0 h-full w-full object-cover"
+          className="absolute inset-0 h-full w-full object-cover object-[center_38%] md:inset-y-0 md:left-[28%] md:right-0 md:h-full md:w-[72%] md:[mask-image:linear-gradient(90deg,transparent_0%,black_26%)] md:[-webkit-mask-image:linear-gradient(90deg,transparent_0%,black_26%)]"
         />
-        <div className="brand-photo-wash absolute inset-0" />
-        <div className="relative mx-auto flex min-h-[70vh] max-w-6xl flex-col justify-end px-4 pb-12 pt-20 sm:min-h-[78vh] sm:px-8 sm:pb-16 lg:pb-20">
-          <p className="eyebrow text-gold">Your neighborhood Indian grocer</p>
-          <h1 className="mt-3 max-w-xl font-display text-display-lg-mobile text-on-primary sm:mt-4 lg:text-display-lg">
-            Everyday staples.
-            <span className="block text-gold">Extraordinary flavor.</span>
+        <div
+          className="absolute inset-0 bg-[linear-gradient(90deg,rgba(11,26,51,0.94)_0%,rgba(11,26,51,0.78)_42%,rgba(11,26,51,0.28)_100%)] md:bg-[linear-gradient(90deg,#0b1a33_0%,#0b1a33_30%,rgba(11,26,51,0.55)_40%,rgba(11,26,51,0.12)_52%,transparent_64%)]"
+          aria-hidden="true"
+        />
+        <div className="relative z-[2] mx-auto flex min-h-[62vh] max-w-6xl flex-col justify-center px-4 py-16 sm:min-h-[70vh] sm:px-8">
+          <p className="font-label text-label-sm uppercase tracking-[0.18em] text-[#ffe1b0] [text-shadow:0_2px_14px_rgba(11,26,51,0.7)]">Little India Express</p>
+          <h1 className="mt-3 max-w-xl font-display text-display-lg-mobile text-white [text-shadow:0_2px_18px_rgba(11,26,51,0.72)] sm:mt-4 lg:text-display-lg">
+            Your Indian
+            <span className="block">Grocery Store</span>
+            <span className="block">Online</span>
           </h1>
-          <p className="mt-4 max-w-md font-body text-body-md text-on-primary/90 sm:mt-5 sm:text-body-lg">
-            From fragrant basmati to the perfect chai, discover thoughtfully sourced favorites that taste like home.
-          </p>
-          <div className="mt-7 flex flex-wrap items-end justify-between gap-4 sm:mt-8 sm:gap-6">
-            <Link href="#shop" className="btn-gold">
-              Shop the pantry
+          <p className="mt-4 max-w-md font-body text-body-lg text-white [text-shadow:0_2px_14px_rgba(11,26,51,0.7)]">Fresh • Affordable • Convenient</p>
+          <div className="mt-7">
+            <Link href="/groceries" className="btn-primary">
+              Shop Now
               <span aria-hidden="true">→</span>
             </Link>
-            <div className="hidden rounded-2xl bg-primary/70 px-4 py-3 text-on-primary backdrop-blur-sm sm:block">
-              <p className="font-label text-label-sm uppercase tracking-[0.14em] text-on-primary/70">Fresh this week</p>
-              <p className="font-headline text-title-lg">Small-batch paneer</p>
-            </div>
           </div>
         </div>
       </section>
-
-      <section id="shop" className="page-shell">
-        <GroceryCatalogue variant="home" />
-      </section>
+      <div className="india-page-wash">
+        <HomeSections />
+      </div>
     </>
   );
 }

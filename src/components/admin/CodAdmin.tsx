@@ -9,6 +9,7 @@ import {
   type Payment,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import { formatCents } from "@/lib/money";
 import type { Session } from "@/lib/session";
 
@@ -260,6 +261,7 @@ export function CodAdmin() {
             </section>
           )}
 
+          {pending && items.length === 0 && <AdminTableSkeleton />}
           {items.length === 0 && !pending && (
             <p className="card p-gutter-md font-body text-body-md text-on-surface/80">
               No cash-on-delivery payments in this view yet.
@@ -325,7 +327,6 @@ export function CodAdmin() {
         </>
       )}
 
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

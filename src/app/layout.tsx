@@ -3,7 +3,7 @@ import "./globals.css";
 
 export const metadata: Metadata = {
   title: "Little India Express",
-  description: "Neighborhood Indian groceries, delivered.",
+  description: "Indian groceries and daily essentials, delivered.",
   icons: {
     icon: "/brand/logo.jpg",
     apple: "/brand/logo.jpg",
@@ -25,7 +25,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           rel="stylesheet"
         />
       </head>
-      <body className="bg-surface font-body text-on-surface antialiased">{children}</body>
+      <body className="bg-background font-body text-on-surface antialiased">{children}</body>
     </html>
   );
 }

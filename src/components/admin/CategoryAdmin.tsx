@@ -2,6 +2,7 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { ApiError, createCategory, listCategories, type Category } from "@/lib/api";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 
 const fieldClass = "field";
 
@@ -9,11 +10,13 @@ export function CategoryAdmin() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     listCategories()
       .then(setCategories)
-      .catch(() => setError("Categories could not be loaded."));
+      .catch(() => setError("Categories could not be loaded."))
+      .finally(() => setLoaded(true));
   }, []);
 
   function onCreate(event: FormEvent<HTMLFormElement>) {
@@ -53,7 +56,9 @@ export function CategoryAdmin() {
           {error}
         </p>
       )}
-      {categories.length === 0 ? (
+      {!loaded ? (
+        <ListSkeleton />
+      ) : categories.length === 0 ? (
         <p className="font-body text-body-md text-on-surface/80">No categories yet.</p>
       ) : (
         <ul className="flex flex-col gap-3">

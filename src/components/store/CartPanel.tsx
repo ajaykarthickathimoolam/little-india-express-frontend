@@ -2,25 +2,16 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { FormEvent, useCallback, useEffect, useState } from "react";
-import {
-  ApiError,
-  changeCartQuantity,
-  checkCodEligibility,
-  getCart,
-  listAddresses,
-  placeOrder,
-  removeFromCart,
-  type Cart,
-  type CodEligibility,
-  type CustomerAddress,
-} from "@/lib/api";
+import { useCallback, useEffect, useState } from "react";
+import { ApiError, changeCartQuantity, getCart, listProducts, removeCartItems, removeFromCart, type Cart, type ComboItem } from "@/lib/api";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { signInHref } from "@/lib/auth-redirect";
 import { notifyCartChanged } from "@/lib/cart-events";
 import { formatCents } from "@/lib/money";
-import { productPhoto } from "@/lib/product-images";
+import { isOnSale } from "@/lib/sale-price";
 import { readSession } from "@/lib/session";
+import { CartLinePhoto, comboItemsByProduct } from "@/components/store/CartLinePhoto";
+import { CartSkeleton } from "@/components/ui/Skeleton";
 
 const issueLabel: Record<string, string> = {
   UNAVAILABLE: "No longer on sale",
@@ -32,23 +23,17 @@ const issueLabel: Record<string, string> = {
 export function CartPanel() {
   const router = useRouter();
   const [cart, setCart] = useState<Cart | null>(null);
-  const [addresses, setAddresses] = useState<CustomerAddress[]>([]);
-  const [addressId, setAddressId] = useState("");
-  const [paymentMethod, setPaymentMethod] = useState<"COD" | "ONLINE">("COD");
-  const [cod, setCod] = useState<CodEligibility | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
   const [authReady, setAuthReady] = useState(false);
-
-  const selectedAddress = addresses.find((address) => address.addressId === addressId) ?? null;
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [comboItems, setComboItems] = useState<Map<string, ComboItem[]>>(new Map());
 
   const load = useCallback(async () => {
     if (!readSession()) {
       setSignedIn(false);
       setCart(null);
-      setAddresses([]);
       setAuthReady(true);
       return;
     }
@@ -56,10 +41,10 @@ export function CartPanel() {
     setAuthReady(true);
     setError(null);
     try {
-      const [nextCart, nextAddresses] = await Promise.all([getCart(), listAddresses()]);
-      setCart(nextCart);
-      setAddresses(nextAddresses);
-      setAddressId((current) => current || nextAddresses[0]?.addressId || "");
+      const [next, products] = await Promise.all([getCart(), listProducts()]);
+      setCart(next);
+      setComboItems(comboItemsByProduct(products));
+      setSelected((current) => new Set([...current].filter((id) => next.items.some((item) => item.variantId === id))));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "The cart could not be loaded.");
     }
@@ -74,31 +59,6 @@ export function CartPanel() {
       router.replace(signInHref("/cart"));
     }
   }, [authReady, router, signedIn]);
-
-  useEffect(() => {
-    if (!cart || !selectedAddress || cart.items.length === 0) {
-      setCod(null);
-      return;
-    }
-    let cancelled = false;
-    checkCodEligibility(cart.subtotalMinor, selectedAddress.region)
-      .then((next) => {
-        if (!cancelled) {
-          setCod(next);
-          if (!next.allowed) {
-            setPaymentMethod((current) => (current === "COD" ? "ONLINE" : current));
-          }
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setCod(null);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [cart, selectedAddress]);
 
   async function onQuantity(variantId: string, quantity: number) {
     setPending(true);
@@ -120,6 +80,11 @@ export function CartPanel() {
     try {
       const next = await removeFromCart(variantId);
       setCart(next);
+      setSelected((current) => {
+        const copy = new Set(current);
+        copy.delete(variantId);
+        return copy;
+      });
       notifyCartChanged();
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Could not remove that item.");
@@ -128,100 +93,138 @@ export function CartPanel() {
     }
   }
 
-  async function onCheckout(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!addressId) {
-      setError("Add a delivery address on the Account page first.");
-      return;
-    }
-    if (paymentMethod === "COD" && cod && !cod.allowed) {
-      setError(cod.reason || "Cash on delivery is not available for this order.");
+  async function onRemoveSelected() {
+    if (selected.size === 0) {
       return;
     }
     setPending(true);
     setError(null);
-    setMessage(null);
     try {
-      const order = await placeOrder(addressId, crypto.randomUUID(), paymentMethod);
-      setCart({ items: [], itemCount: 0, subtotalMinor: 0, currency: "USD", readyForCheckout: false });
+      const next = await removeCartItems([...selected]);
+      setCart(next);
+      setSelected(new Set());
       notifyCartChanged();
-      setMessage(`Order ${order.orderNumber} is placed. Track it from Orders.`);
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : "Checkout failed.");
+      setError(caught instanceof ApiError ? caught.message : "Could not remove the selected items.");
       await load();
     } finally {
       setPending(false);
     }
   }
 
-  if (!authReady || !signedIn) {
-    return (
-      <section className="card p-8">
-        <p className="eyebrow">Checkout</p>
-        <h1 className="mt-2 font-headline text-headline-md text-primary">Sign in to continue</h1>
-        <p className="mt-3 font-body text-body-lg text-muted">Taking you to the sign-in page…</p>
-      </section>
-    );
+  function toggleSelected(variantId: string) {
+    setSelected((current) => {
+      const copy = new Set(current);
+      if (copy.has(variantId)) {
+        copy.delete(variantId);
+      } else {
+        copy.add(variantId);
+      }
+      return copy;
+    });
+  }
+
+  if (!authReady) {
+    return <CartSkeleton />;
+  }
+
+  if (!signedIn) {
+    return <CartSkeleton />;
   }
 
   return (
-    <div className="flex flex-col gap-8">
-      <header>
-        <p className="eyebrow">Checkout</p>
-        <h1 className="mt-2 font-headline text-headline-lg text-primary">Your basket</h1>
-        <p className="mt-2 max-w-prose font-body text-body-lg text-muted">
-          Choose cash on delivery or pay online before placing the order.
-        </p>
-      </header>
+    <div className="grid gap-8 lg:grid-cols-[1.4fr_0.8fr]">
+      <div className="flex flex-col gap-6">
+        <header>
+          <h1 className="font-headline text-headline-lg text-navy">
+            Your Shopping Cart{cart ? ` (${cart.itemCount} ${cart.itemCount === 1 ? "item" : "items"})` : ""}
+          </h1>
+        </header>
 
-      {error && (
-        <p className="card px-4 py-3 font-body text-body-md" role="alert">
-          {error}
-        </p>
-      )}
-      {message && (
-        <p className="card px-4 py-3 font-body text-body-md" role="status">
-          {message}{" "}
-          <Link href="/orders" className="text-primary underline">
-            View orders
-          </Link>
-        </p>
-      )}
-
-      {!cart && !error && <p className="font-body text-body-md text-muted">Loading your basket…</p>}
-
-      {cart && cart.items.length === 0 && !message && (
-        <section className="card p-8">
-          <h2 className="font-headline text-headline-sm">Your basket is empty</h2>
-          <p className="mt-2 font-body text-body-lg text-muted">
-            Browse the <Link href="/groceries" className="text-primary underline">pantry</Link> to add a few staples.
+        {error && (
+          <p className="card px-4 py-3 font-body text-body-md" role="alert">
+            {error}
           </p>
-        </section>
-      )}
-
-      {cart && cart.items.length > 0 && (
-        <>
+        )}
+        {!cart && !error && <CartSkeleton />}
+        {cart && cart.items.length === 0 && (
+          <section className="card p-8">
+            <h2 className="font-headline text-headline-sm">Your cart is empty</h2>
+            <p className="mt-2 font-body text-body-lg text-muted">
+              Browse the{" "}
+              <Link href="/groceries" className="text-primary underline">
+                pantry
+              </Link>{" "}
+              to add a few staples.
+            </p>
+          </section>
+        )}
+        {cart && cart.items.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 font-label text-label-md text-navy">
+              <input
+                type="checkbox"
+                checked={selected.size === cart.items.length}
+                onChange={() =>
+                  setSelected(selected.size === cart.items.length ? new Set() : new Set(cart.items.map((item) => item.variantId)))
+                }
+              />
+              Select all
+            </label>
+            <button
+              type="button"
+              disabled={pending || selected.size === 0}
+              onClick={() => void onRemoveSelected()}
+              className="font-label text-label-md text-alert hover:underline disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Remove selected{selected.size > 0 ? ` (${selected.size})` : ""}
+            </button>
+          </div>
+        )}
+        {cart && cart.items.length > 0 && (
           <ul className="card divide-y divide-outline overflow-hidden">
-            {cart.items.map((item) => (
+            {cart.items.map((item) => {
+              const packs = item.productId ? comboItems.get(item.productId) : undefined;
+              return (
               <li key={item.variantId} className="flex gap-4 p-5">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={productPhoto(item.productName, item.imageUrl)}
-                  alt=""
-                  className="h-20 w-20 shrink-0 rounded-xl object-cover"
+                <label className="flex shrink-0 items-start pt-1">
+                  <span className="sr-only">Select {item.productName}</span>
+                  <input
+                    type="checkbox"
+                    checked={selected.has(item.variantId)}
+                    onChange={() => toggleSelected(item.variantId)}
+                  />
+                </label>
+                <CartLinePhoto
+                  name={item.productName}
+                  imageUrl={item.imageUrl}
+                  comboItems={packs}
+                  className="h-20 w-24 shrink-0 rounded-md"
                 />
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <p className="font-headline text-title-lg">{item.productName}</p>
                       <p className="font-body text-body-md text-muted">{item.label}</p>
+                      {packs && packs.length > 0 && (
+                        <p className="mt-1 font-body text-body-sm text-muted">
+                          {packs.map((pack) => `${pack.quantity} × ${pack.productName} (${pack.label})`).join(" · ")}
+                        </p>
+                      )}
                       {item.issue && (
                         <p className="mt-1 font-label text-label-md text-alert">{issueLabel[item.issue] ?? item.issue}</p>
                       )}
                     </div>
-                    <p className="font-label text-title-md tabular-nums">
-                      {item.lineTotalMinor == null ? "—" : formatCents(item.lineTotalMinor)}
-                    </p>
+                    <div className="text-right">
+                      <p className="font-label text-title-md tabular-nums">
+                        {item.lineTotalMinor == null ? "—" : formatCents(item.lineTotalMinor)}
+                      </p>
+                      {item.unitPriceMinor != null && isOnSale({ amountMinor: item.unitPriceMinor, compareAtMinor: item.compareAtMinor }) && item.compareAtMinor ? (
+                        <p className="font-body text-body-sm tabular-nums text-muted line-through">
+                          {formatCents(item.compareAtMinor * item.quantity)}
+                        </p>
+                      ) : null}
+                    </div>
                   </div>
                   <div className="mt-3 flex flex-wrap items-center gap-3">
                     <QtyStepper value={item.quantity} disabled={pending} onChange={(next) => void onQuantity(item.variantId, next)} />
@@ -229,102 +232,45 @@ export function CartPanel() {
                       type="button"
                       disabled={pending}
                       onClick={() => void onRemove(item.variantId)}
-                      className="font-label text-label-md text-muted hover:text-alert"
+                      className="font-label text-label-md text-alert hover:underline"
                     >
                       Remove
                     </button>
                   </div>
                 </div>
               </li>
-            ))}
+              );
+            })}
           </ul>
+        )}
+        <Link href="/groceries" className="font-label text-label-md text-primary hover:underline">
+          ← Continue Shopping
+        </Link>
+      </div>
 
-          <form onSubmit={onCheckout} className="card p-6">
-            <div className="flex flex-col gap-5">
-              <div className="flex flex-wrap items-end justify-between gap-4">
-                <div>
-                  <p className="font-label text-label-md text-muted">Subtotal</p>
-                  <p className="font-headline text-headline-sm tabular-nums">{formatCents(cart.subtotalMinor)}</p>
-                </div>
-                <label className="flex min-w-64 flex-col gap-1">
-                  <span className="font-label text-label-md">Deliver to</span>
-                  {addresses.length === 0 ? (
-                    <span className="font-body text-body-md text-muted">
-                      No address yet. Add one on the{" "}
-                      <Link href="/account" className="text-primary underline">
-                        Account
-                      </Link>{" "}
-                      page.
-                    </span>
-                  ) : (
-                    <select
-                      value={addressId}
-                      onChange={(event) => setAddressId(event.target.value)}
-                      className="field"
-                    >
-                      {addresses.map((address) => (
-                        <option key={address.addressId} value={address.addressId}>
-                          {address.line1}, {address.city} ({address.region})
-                        </option>
-                      ))}
-                    </select>
-                  )}
-                </label>
-              </div>
-
-              <fieldset className="flex flex-col gap-2">
-                <legend className="font-body text-label-md">Payment</legend>
-                <label className="flex items-start gap-2 font-body text-body-md">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="COD"
-                    checked={paymentMethod === "COD"}
-                    disabled={Boolean(cod && !cod.allowed)}
-                    onChange={() => setPaymentMethod("COD")}
-                    className="mt-1"
-                  />
-                  <span>
-                    Cash on delivery
-                    {cod && !cod.allowed && (
-                      <span className="mt-1 block text-body-sm text-on-surface/70">{cod.reason}</span>
-                    )}
-                  </span>
-                </label>
-                <label className="flex items-start gap-2 font-body text-body-md">
-                  <input
-                    type="radio"
-                    name="paymentMethod"
-                    value="ONLINE"
-                    checked={paymentMethod === "ONLINE"}
-                    onChange={() => setPaymentMethod("ONLINE")}
-                    className="mt-1"
-                  />
-                  <span>
-                    Pay online
-                    <span className="mt-1 block text-body-sm text-on-surface/70">Local stub — authorized immediately, no real card charge.</span>
-                  </span>
-                </label>
-              </fieldset>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={pending || !cart.readyForCheckout || addresses.length === 0}
-                  className="btn-primary"
-                >
-                  {pending ? "Placing…" : "Place order"}
-                  <span aria-hidden="true">→</span>
-                </button>
-              </div>
-            </div>
-            {!cart.readyForCheckout && (
-              <p className="mt-3 font-body text-body-md text-on-surface/70">
-                Fix the items marked above before checkout.
-              </p>
-            )}
-          </form>
-        </>
+      {cart && cart.items.length > 0 && (
+        <aside className="card h-fit p-6">
+          <h2 className="font-headline text-headline-sm text-navy">Order summary</h2>
+          <div className="mt-4 flex items-center justify-between font-body text-body-md">
+            <span className="text-muted">Subtotal</span>
+            <span className="tabular-nums">{formatCents(cart.subtotalMinor)}</span>
+          </div>
+          <div className="mt-4 flex items-center justify-between border-t border-outline pt-4 font-headline text-title-lg">
+            <span>Total</span>
+            <span className="tabular-nums text-primary">{formatCents(cart.subtotalMinor)}</span>
+          </div>
+          <p className="mt-2 font-body text-body-sm text-muted">Delivery is confirmed when you place the order.</p>
+          <Link
+            href="/checkout"
+            className={`btn-primary mt-5 w-full ${!cart.readyForCheckout ? "pointer-events-none opacity-50" : ""}`}
+            aria-disabled={!cart.readyForCheckout}
+          >
+            Proceed to Checkout
+          </Link>
+          {!cart.readyForCheckout && (
+            <p className="mt-3 font-body text-body-md text-muted">Fix the items marked above before checkout.</p>
+          )}
+        </aside>
       )}
     </div>
   );

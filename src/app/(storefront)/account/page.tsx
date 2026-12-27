@@ -6,5 +6,5 @@ export default async function AccountPage({
   searchParams: Promise<{ next?: string }>;
 }) {
   const { next } = await searchParams;
-  return <AccountPanel nextPath={next ?? null} />;
+  return <AccountPanel nextPath={next ?? null} mode="account" />;
 }

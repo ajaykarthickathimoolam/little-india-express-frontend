@@ -14,6 +14,7 @@ import {
 } from "@/lib/api";
 import { formatCents } from "@/lib/money";
 import { readSession } from "@/lib/session";
+import { OrdersSkeleton } from "@/components/ui/Skeleton";
 
 export function OrdersPanel({ orderId }: { orderId?: string }) {
   const [orders, setOrders] = useState<OrderSummary[]>([]);
@@ -22,10 +23,12 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const [signedIn, setSignedIn] = useState(false);
+  const [ready, setReady] = useState(false);
 
   const load = useCallback(async () => {
     if (!readSession()) {
       setSignedIn(false);
+      setReady(true);
       return;
     }
     setSignedIn(true);
@@ -47,6 +50,8 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
       }
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Orders could not be loaded.");
+    } finally {
+      setReady(true);
     }
   }, [orderId]);
 
@@ -68,13 +73,17 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
     }
   }
 
+  if (!ready) {
+    return <OrdersSkeleton />;
+  }
+
   if (!signedIn) {
     return (
       <section className="card p-gutter-xl">
         <p className="eyebrow">History</p>
-        <h1 className="mt-2 font-headline text-headline-md text-primary">Your orders</h1>
+        <h1 className="mt-2 font-headline text-headline-md text-navy">Your orders</h1>
         <p className="mt-3 font-body text-body-lg text-muted">
-          Sign in on the <Link href="/account" className="text-primary underline">Account</Link> page to see past orders.
+          Sign in on the <Link href="/login" className="text-primary underline">Login</Link> page to see past orders.
         </p>
       </section>
     );
@@ -86,7 +95,7 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <p className="font-body text-label-md text-on-surface/70">Order</p>
-            <h1 className="font-headline text-headline-lg text-primary">{detail.orderNumber}</h1>
+            <h1 className="font-headline text-headline-lg text-navy">{detail.orderNumber}</h1>
             <p className="mt-1 font-body text-body-md">
               {detail.status} · placed {new Date(detail.placedAt).toLocaleString()}
               {payment ? ` · ${payment.method} ${payment.status}` : ""}
@@ -161,10 +170,10 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
   return (
     <div className="flex flex-col gap-gutter-lg">
       <header>
-        <p className="eyebrow">History</p>
-        <h1 className="mt-2 font-headline text-headline-lg text-primary">Your orders</h1>
+        <p className="eyebrow text-white [text-shadow:0_1px_2px_rgba(120,52,8,0.35)]">History</p>
+        <h1 className="mt-2 font-headline text-headline-lg text-navy">My Orders</h1>
         <p className="mt-2 max-w-prose font-body text-body-lg text-muted">
-          Live driver tracking arrives with the delivery module. For now you can follow place, confirm and cancel here.
+          Follow each order, open the details, or track delivery from packing to your door.
         </p>
       </header>
       {error && (
@@ -190,7 +199,7 @@ export function OrdersPanel({ orderId }: { orderId?: string }) {
                   {order.status} · {order.itemCount} items · {new Date(order.placedAt).toLocaleString()}
                 </p>
               </div>
-              <p className="font-mono text-mono-md tabular-nums text-secondary">{formatCents(order.totalMinor)}</p>
+              <p className="font-headline text-title-md tabular-nums text-primary">{formatCents(order.totalMinor)}</p>
             </Link>
           </li>
         ))}

@@ -11,6 +11,7 @@ import {
   type OrderSummary,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import { formatCents } from "@/lib/money";
 import type { Session } from "@/lib/session";
 
@@ -142,7 +143,7 @@ export function OrderAdmin() {
         </div>
       )}
 
-      {pending && <p className="font-body text-body-md">Working…</p>}
+      {pending && orders.length === 0 && <AdminTableSkeleton />}
       {error && (
         <p className="card p-gutter-md font-body text-body-md" role="alert">
           {error}

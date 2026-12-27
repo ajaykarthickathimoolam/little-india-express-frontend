@@ -3,25 +3,14 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { listCategories, listProducts, type Category } from "@/lib/api";
-import { productPhoto } from "@/lib/product-images";
-
-const blurbs: { match: RegExp; text: string }[] = [
-  { match: /rice|grain/i, text: "Basmati, sona masoori, and everyday cooking rice." },
-  { match: /lentil|dal/i, text: "Toor, moong, and the dals you cook all week." },
-  { match: /spice|masala/i, text: "Whole spices, chili, and blends for home cooking." },
-  { match: /dairy|paneer/i, text: "Fresh paneer and cooling-cabinet staples." },
-  { match: /pickle|snack/i, text: "Achar, peanuts, and something crunchy on the side." },
-  { match: /tea|drink|chai/i, text: "Masala chai and pantry drinks." },
-];
-
-function blurbFor(name: string) {
-  return blurbs.find((item) => item.match.test(name))?.text ?? "Handpicked favorites from this aisle.";
-}
+import { categoryPhoto } from "@/lib/product-images";
+import { CategoryGridSkeleton } from "@/components/ui/Skeleton";
 
 export function CategoriesBrowse() {
   const [categories, setCategories] = useState<Category[]>([]);
   const [counts, setCounts] = useState<Map<string, number>>(new Map());
   const [error, setError] = useState<string | null>(null);
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -41,6 +30,11 @@ export function CategoriesBrowse() {
         if (!cancelled) {
           setError("Categories could not be loaded.");
         }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setReady(true);
+        }
       });
     return () => {
       cancelled = true;
@@ -49,12 +43,9 @@ export function CategoriesBrowse() {
 
   return (
     <div className="flex flex-col gap-8">
-      <header>
-        <p className="eyebrow">The aisles</p>
-        <h1 className="mt-2 font-headline text-headline-lg text-primary">Shop by category</h1>
-        <p className="mt-2 max-w-prose font-body text-body-lg text-muted">
-          Pick an aisle first. Shop is the full shelf — this page is the map of the store.
-        </p>
+      <header className="px-4 py-4 text-center sm:py-6">
+        <h1 className="font-headline text-headline-lg text-navy">Shop by Category</h1>
+        <p className="mt-2 font-body text-body-lg text-muted">Find everything you need</p>
       </header>
 
       {error && (
@@ -62,37 +53,34 @@ export function CategoriesBrowse() {
           {error}
         </p>
       )}
-      {categories.length === 0 && !error && <p className="font-body text-body-md text-muted">Loading aisles…</p>}
+      {!ready && !error && <CategoryGridSkeleton count={8} />}
 
-      <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-        {categories.map((category) => {
-          const count = counts.get(category.categoryId) ?? 0;
-          return (
-            <li key={category.categoryId}>
-              <Link
-                href={`/groceries?category=${encodeURIComponent(category.slug)}`}
-                className="card group flex h-full flex-col overflow-hidden transition hover:border-primary"
-              >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={productPhoto(category.name, null, category.name)}
-                  alt=""
-                  className="h-44 w-full object-cover transition duration-300 group-hover:scale-[1.03]"
-                />
-                <div className="flex flex-1 flex-col gap-2 p-5">
-                  <p className="font-label text-label-sm uppercase tracking-[0.14em] text-gold">Aisle</p>
-                  <h2 className="font-headline text-headline-sm">{category.name}</h2>
-                  <p className="font-body text-body-md text-muted">{blurbFor(category.name)}</p>
-                  <p className="mt-auto pt-3 font-label text-label-md text-primary">
-                    {count} {count === 1 ? "product" : "products"}
-                    <span aria-hidden="true"> →</span>
-                  </p>
-                </div>
-              </Link>
-            </li>
-          );
-        })}
-      </ul>
+      {ready && (
+        <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">
+          {categories.map((category) => {
+            const count = counts.get(category.categoryId) ?? 0;
+            return (
+              <li key={category.categoryId}>
+                <Link
+                  href={`/groceries?category=${encodeURIComponent(category.slug)}`}
+                  className="flex flex-col items-center gap-3 text-center"
+                >
+                  <span className="flex h-24 w-24 items-center justify-center overflow-hidden rounded-full border border-outline bg-surface shadow-soft transition hover:border-primary">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={categoryPhoto(category.name)} alt="" className="h-full w-full object-cover" />
+                  </span>
+                  <span>
+                    <span className="block font-headline text-title-md text-navy">{category.name}</span>
+                    <span className="mt-1 block font-body text-body-sm text-muted">
+                      {count} {count === 1 ? "product" : "products"}
+                    </span>
+                  </span>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </div>
   );
 }

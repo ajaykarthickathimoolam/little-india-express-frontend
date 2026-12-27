@@ -9,7 +9,9 @@ import {
   canAccessAdminWorkspace,
 } from "@/lib/admin-session";
 import { BrandMark } from "@/components/ui/BrandMark";
+import { RouteLoadingBar } from "@/components/ui/RouteLoadingBar";
 import { readSession } from "@/lib/session";
+import { AdminPageSkeleton } from "@/components/ui/Skeleton";
 
 export function AdminChrome({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -43,13 +45,18 @@ export function AdminChrome({ children }: { children: React.ReactNode }) {
   }, [isLogin, pathname]);
 
   if (isLogin) {
-    return <div className="admin-shell">{children}</div>;
+    return (
+      <div className="admin-shell">
+        <RouteLoadingBar />
+        {children}
+      </div>
+    );
   }
 
   if (!allowed) {
     return (
-      <div className="admin-shell flex min-h-screen items-center justify-center bg-surface">
-        <p className="font-body text-body-md text-on-surface">Opening workspace…</p>
+      <div className="admin-shell india-page-wash min-h-screen px-4 py-8 sm:px-8">
+        <AdminPageSkeleton />
       </div>
     );
   }
@@ -58,14 +65,15 @@ export function AdminChrome({ children }: { children: React.ReactNode }) {
   const homeHref = adminHomeFor(session);
 
   return (
-    <div className="admin-shell flex h-dvh max-h-dvh overflow-hidden bg-surface">
+    <div className="admin-shell india-page-wash flex h-dvh max-h-dvh overflow-hidden">
       <AdminSidebar mobileOpen={menuOpen} onClose={closeMenu} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-outline/70 bg-surface-card px-4 py-3 lg:hidden">
+        <RouteLoadingBar />
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-outline bg-white px-4 py-3 lg:hidden">
           <BrandMark href={homeHref} compact />
           <button
             type="button"
-            className="rounded-full p-2 text-on-surface hover:bg-surface"
+            className="rounded-full p-2 text-navy hover:bg-surface"
             aria-expanded={menuOpen}
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             onClick={() => setMenuOpen((open) => !open)}

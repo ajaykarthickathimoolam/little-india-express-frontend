@@ -35,7 +35,7 @@ export function CatalogueImportAdmin() {
     <div className="flex flex-col gap-8">
       <header>
         <p className="eyebrow">Catalog</p>
-        <h1 className="mt-2 font-headline text-headline-lg text-primary">Import products</h1>
+        <h1 className="mt-2 font-headline text-headline-lg text-navy">Import products</h1>
         <p className="mt-2 max-w-2xl font-body text-body-lg text-on-surface">
           Upload one CSV row per pack/SKU. Matching category and product names are reused; existing SKUs update price and
           stay in stock.

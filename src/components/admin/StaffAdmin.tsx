@@ -12,6 +12,7 @@ import {
   type StaffUser,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 const CREATABLE_ROLES = ["ADMIN", "DELIVERY"] as const;
@@ -181,7 +182,9 @@ export function StaffAdmin() {
             </form>
           </section>
 
-          {users.length === 0 && !pending ? (
+          {pending && users.length === 0 ? (
+            <AdminTableSkeleton />
+          ) : users.length === 0 ? (
             <p className="card p-gutter-md font-body text-body-md text-on-surface/80">No staff users yet.</p>
           ) : (
             <div className="admin-table-wrap">
@@ -267,7 +270,6 @@ export function StaffAdmin() {
           )}
         </>
       )}
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

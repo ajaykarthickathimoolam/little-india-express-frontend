@@ -17,6 +17,7 @@ import {
   type OrderSummary,
 } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 type FulfilmentStatus = "STARTED" | "PICKED" | "PACKED" | "READY_FOR_DISPATCH" | "CANCELLED";
@@ -340,6 +341,7 @@ export function FulfilmentAdmin() {
             </section>
           )}
 
+          {pending && rows.length === 0 && <AdminTableSkeleton />}
           {rows.length === 0 && !pending && (
             <p className="card p-gutter-md font-body text-body-md text-on-surface/80">
               {filter === "WAITING" || filter === ""
@@ -434,7 +436,6 @@ export function FulfilmentAdmin() {
         </>
       )}
 
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

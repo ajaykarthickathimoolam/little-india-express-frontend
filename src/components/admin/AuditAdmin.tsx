@@ -3,6 +3,7 @@
 import { useCallback, useState } from "react";
 import { ApiError, listAuditEntries, type AuditEntry } from "@/lib/api";
 import { useAdminLoader } from "@/lib/admin-session";
+import { ListSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 const filters = ["", "PRICE_CHANGE", "STOCK_CHANGE", "ORDER_STATUS", "PAYMENT", "COD_CASH", "STAFF_ROLE", "PRODUCT_PUBLISH"];
@@ -80,12 +81,12 @@ export function AuditAdmin() {
               </li>
             ))}
           </ul>
+          {pending && items.length === 0 && <ListSkeleton />}
           {items.length === 0 && !pending && (
             <p className="font-body text-body-md text-on-surface/70">No audit entries for this filter.</p>
           )}
         </>
       )}
-      {pending && <p className="font-body text-body-md">Working…</p>}
     </div>
   );
 }

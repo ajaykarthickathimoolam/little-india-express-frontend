@@ -46,7 +46,7 @@ export function AdminLoginPanel({ nextPath = null }: { nextPath?: string | null 
     <div className="grid min-h-screen lg:grid-cols-2">
       <section className="relative hidden overflow-hidden bg-primary lg:block">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/images/hero-spices.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src="/images/login-hero.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
         <div className="brand-photo-wash-up absolute inset-0" />
         <div className="relative flex h-full flex-col justify-between gap-10 p-10 xl:p-14">
           <div className="self-start">
@@ -68,7 +68,7 @@ export function AdminLoginPanel({ nextPath = null }: { nextPath?: string | null 
             <BrandMark href="/" />
           </div>
           <p className="eyebrow mt-8 lg:mt-0">Workspace sign in</p>
-          <h2 className="mt-2 font-headline text-headline-lg text-primary">Welcome back</h2>
+          <h2 className="mt-2 font-headline text-headline-lg text-navy">Welcome back</h2>
           <p className="mt-2 font-body text-body-lg text-muted">Use your staff email to open the workspace.</p>
 
           <form onSubmit={onSubmit} className="mt-8 flex w-full flex-col gap-5">

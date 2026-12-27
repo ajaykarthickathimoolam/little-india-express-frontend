@@ -10,6 +10,7 @@ import {
   type Product,
   type StockAvailability,
 } from "@/lib/api";
+import { AdminTableSkeleton } from "@/components/ui/Skeleton";
 import type { Session } from "@/lib/session";
 
 type StockRow = {
@@ -143,6 +144,9 @@ export function InventoryConsole() {
             />
           </label>
 
+          {pending && rows.length === 0 ? (
+            <AdminTableSkeleton />
+          ) : (
           <div className="admin-table-wrap">
             <table className="admin-table">
               <thead>
@@ -161,7 +165,7 @@ export function InventoryConsole() {
                 {filtered.length === 0 ? (
                   <tr>
                     <td colSpan={8} className="font-body text-body-md text-on-surface/70">
-                      {pending ? "Loading stock…" : rows.length === 0 ? "No pack sizes yet. Add them under Products." : "No packs match that search."}
+                      {rows.length === 0 ? "No pack sizes yet. Add them under Products." : "No packs match that search."}
                     </td>
                   </tr>
                 ) : (
@@ -201,6 +205,7 @@ export function InventoryConsole() {
               </tbody>
             </table>
           </div>
+          )}
 
           {selected && (
             <section className="card flex flex-col gap-gutter-md p-gutter-lg">
