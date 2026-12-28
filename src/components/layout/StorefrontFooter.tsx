@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { PaymentOptions } from "@/components/store/PaymentOptions";
 import { BrandMark } from "@/components/ui/BrandMark";
 
 export function StorefrontFooter() {
@@ -79,6 +80,11 @@ export function StorefrontFooter() {
           <Link href="/contact" className="btn-primary mt-4 inline-flex">
             Contact us
           </Link>
+        </div>
+      </div>
+      <div className="border-t border-white/10">
+        <div className="mx-auto max-w-6xl px-4 py-5 sm:px-8">
+          <PaymentOptions variant="footer" />
         </div>
       </div>
       <div className="border-t border-white/10">

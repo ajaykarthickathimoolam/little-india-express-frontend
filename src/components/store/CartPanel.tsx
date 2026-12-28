@@ -11,6 +11,7 @@ import { formatCents } from "@/lib/money";
 import { isOnSale } from "@/lib/sale-price";
 import { readSession } from "@/lib/session";
 import { CartLinePhoto, comboItemsByProduct } from "@/components/store/CartLinePhoto";
+import { PaymentOptions } from "@/components/store/PaymentOptions";
 import { CartSkeleton } from "@/components/ui/Skeleton";
 
 const issueLabel: Record<string, string> = {
@@ -270,6 +271,7 @@ export function CartPanel() {
           {!cart.readyForCheckout && (
             <p className="mt-3 font-body text-body-md text-muted">Fix the items marked above before checkout.</p>
           )}
+          <PaymentOptions />
         </aside>
       )}
     </div>

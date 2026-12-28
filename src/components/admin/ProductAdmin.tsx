@@ -8,7 +8,7 @@ import {
   adminListProducts,
   archiveProduct,
   createProduct,
-  getPrices,
+  adminGetPrices,
   listCategories,
   publishProduct,
   setVariantPrice,
@@ -67,7 +67,7 @@ export function ProductAdmin() {
 
   async function refreshPrices(nextProducts: Product[]) {
     const ids = nextProducts.flatMap((product) => product.variants.map((variant) => variant.variantId));
-    const current = await getPrices(ids);
+    const current = await adminGetPrices(ids);
     setPrices(new Map(current.map((price) => [price.variantId, price])));
   }
 
