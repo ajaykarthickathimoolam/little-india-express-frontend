@@ -199,7 +199,7 @@ async function request<T>(path: string, init?: RequestInit, retried = false): Pr
   try {
     const token = accessToken();
     const headers = new Headers(init?.headers);
-    if (!headers.has("Content-Type") && init?.body) {
+    if (!headers.has("Content-Type") && init?.body && !(init.body instanceof FormData)) {
       headers.set("Content-Type", "application/json");
     }
     if (token) {
@@ -325,6 +325,94 @@ export function getPrices(variantIds: string[]) {
     return Promise.resolve([] as VariantPrice[]);
   }
   return request<VariantPrice[]>(`/v1/pricing/prices?${idsQuery(variantIds)}`);
+}
+
+/** Regular prices for admin screens, without live offer discounts. */
+export async function adminGetPrices(variantIds: string[]) {
+  const ids = [...new Set(variantIds)];
+  const prices: VariantPrice[] = [];
+  for (let index = 0; index < ids.length; index += 200) {
+    prices.push(...(await request<VariantPrice[]>(`/v1/admin/pricing/prices?${idsQuery(ids.slice(index, index + 200))}`)));
+  }
+  return prices;
+}
+
+export type OfferStatus = "SCHEDULED" | "LIVE" | "EXPIRED" | "DISABLED";
+
+export type OfferItem = {
+  productId: string;
+  categoryId: string | null;
+  productName: string;
+  slug: string | null;
+  imageUrl: string | null;
+  productStatus: Product["status"];
+  title: string;
+  discountPercent: number;
+  variantId: string | null;
+  regularMinor: number | null;
+  offerMinor: number | null;
+};
+
+export type OfferCampaign = {
+  campaignId: string;
+  title: string;
+  subtitle: string | null;
+  startsAt: string;
+  endsAt: string;
+  enabled: boolean;
+  status: OfferStatus;
+  bannerId: string;
+  items: OfferItem[];
+};
+
+export type OfferCampaignInput = {
+  title: string;
+  subtitle?: string;
+  startsAt: string;
+  endsAt: string;
+  enabled: boolean;
+  items: { productId: string; title: string; discountPercent: number }[];
+};
+
+export function listActiveOffers() {
+  return request<OfferCampaign[]>("/v1/offers/active");
+}
+
+export function offerBannerUrl(bannerId: string) {
+  return `/api/backend/v1/offers/banners/${bannerId}`;
+}
+
+export function adminListOffers() {
+  return request<OfferCampaign[]>("/v1/admin/offers");
+}
+
+function offerForm(input: OfferCampaignInput, banner: File | null) {
+  const body = new FormData();
+  const campaign = { ...input, subtitle: input.subtitle?.trim() || null };
+  body.append("campaign", new Blob([JSON.stringify(campaign)], { type: "application/json" }));
+  if (banner) {
+    body.append("banner", banner);
+  }
+  return body;
+}
+
+export function createOffer(input: OfferCampaignInput, banner: File) {
+  return request<OfferCampaign>("/v1/admin/offers", { method: "POST", body: offerForm(input, banner) });
+}
+
+export function updateOffer(campaignId: string, input: OfferCampaignInput, banner: File | null) {
+  return request<OfferCampaign>(`/v1/admin/offers/${campaignId}`, { method: "PUT", body: offerForm(input, banner) });
+}
+
+export function setOfferEnabled(campaignId: string, enabled: boolean) {
+  return request<OfferCampaign>(`/v1/admin/offers/${campaignId}/enabled`, {
+    method: "PATCH",
+    body: JSON.stringify({ enabled }),
+  });
+}
+
+export function deleteOffer(campaignId: string) {
+  return request<void>(`/v1/admin/offers/${campaignId}`, { method: "DELETE" });
 }
 
 export async function getAvailabilities(variantIds: string[]) {

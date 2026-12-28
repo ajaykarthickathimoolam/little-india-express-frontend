@@ -7,7 +7,7 @@ import {
   adminListCombos,
   adminListProducts,
   createCombo,
-  getPrices,
+  adminGetPrices,
   listCategories,
   type Category,
   type ComboItem,
@@ -124,7 +124,7 @@ export function ComboAdmin() {
         ...nextProducts.flatMap((product) => product.variants.map((variant) => variant.variantId)),
         ...nextCombos.flatMap((combo) => (combo.variantId ? [combo.variantId] : [])),
       ];
-      const current = await getPrices(ids);
+      const current = await adminGetPrices(ids);
       setPrices(new Map(current.map((item) => [item.variantId, item])));
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : "Combos could not be loaded.");
@@ -290,7 +290,7 @@ export function ComboAdmin() {
       .then(async (created) => {
         setCombos((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name)));
         if (created.variantId) {
-          const nextPrices = await getPrices([created.variantId]);
+          const nextPrices = await adminGetPrices([created.variantId]);
           setPrices((current) => {
             const copy = new Map(current);
             nextPrices.forEach((item) => copy.set(item.variantId, item));

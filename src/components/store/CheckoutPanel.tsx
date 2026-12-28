@@ -21,6 +21,7 @@ import { formatCents } from "@/lib/money";
 import { readSession } from "@/lib/session";
 import { newUuid } from "@/lib/uuid";
 import { CartLinePhoto, comboItemsByProduct } from "@/components/store/CartLinePhoto";
+import { PaymentOptions } from "@/components/store/PaymentOptions";
 import { CheckoutSkeleton } from "@/components/ui/Skeleton";
 
 type Step = "delivery" | "payment" | "review";
@@ -348,6 +349,7 @@ export function CheckoutPanel() {
             <span>Total</span>
             <span className="tabular-nums text-primary">{formatCents(cart?.subtotalMinor ?? 0)}</span>
           </div>
+          <PaymentOptions />
         </aside>
       </div>
     </div>

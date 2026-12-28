@@ -21,6 +21,7 @@ import { productOnSale } from "@/lib/sale-price";
 import { brandsInCatalogue, isComboCategory } from "@/lib/store-merch";
 import { CategoryCircles } from "@/components/store/CategoryCircles";
 import { ProductCard } from "@/components/store/ProductCard";
+import { SpecialOffers } from "@/components/store/SpecialOffers";
 import { HomePageWaves } from "@/components/ui/FlagWaves";
 import { CategoryGridSkeleton, ProductGridSkeleton } from "@/components/ui/Skeleton";
 import { useRouter } from "next/navigation";
@@ -102,6 +103,7 @@ export function HomeSections() {
 
   return (
     <div className="flex flex-col">
+      <SpecialOffers products={products} categories={categories} />
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:px-8">
         <div className="flex items-end justify-between gap-4">
           <div>
