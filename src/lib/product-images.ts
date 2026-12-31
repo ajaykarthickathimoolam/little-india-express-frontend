@@ -8,9 +8,24 @@ const GALLERY: { match: RegExp; src: string }[] = [
   { match: /chai|tea|drink/i, src: "/images/chai.jpg" },
 ];
 
-export function productPhoto(name: string, imageUrl?: string | null, category?: string | null) {
+const STORED_PHOTO = /^\/api\/v1\/catalogue\/images\/[^/]+$/;
+
+function shopImageUrl(imageUrl: string, size: "thumb" | "full") {
+  const path = size === "thumb" && STORED_PHOTO.test(imageUrl) ? `${imageUrl}/thumb` : imageUrl;
+  if (path.startsWith("/api/v1/")) {
+    return `/api/backend/${path.slice("/api/".length)}`;
+  }
+  return path;
+}
+
+export function productPhoto(
+  name: string,
+  imageUrl?: string | null,
+  category?: string | null,
+  size: "thumb" | "full" = "thumb",
+) {
   if (imageUrl) {
-    return imageUrl;
+    return shopImageUrl(imageUrl, size);
   }
   const haystack = `${name} ${category ?? ""}`;
   return GALLERY.find((item) => item.match.test(haystack))?.src ?? "/images/spices.jpg";

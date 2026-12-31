@@ -8,8 +8,8 @@ import {
   addToCart,
   getAvailabilities,
   getPrices,
+  getProductBySlug,
   listCategories,
-  listProducts,
   type Product,
   type StockAvailability,
   type VariantPrice,
@@ -41,15 +41,7 @@ export function ProductDetail({ slug }: { slug: string }) {
     let cancelled = false;
     async function load() {
       try {
-        const [products, categories] = await Promise.all([listProducts(), listCategories()]);
-        const found = products.find((item) => item.slug === slug) ?? null;
-        if (!found) {
-          if (!cancelled) {
-            setError("That product is not on the shelf.");
-            setReady(true);
-          }
-          return;
-        }
+        const [found, categories] = await Promise.all([getProductBySlug(slug), listCategories()]);
         const variantIds = found.variants.map((item) => item.variantId);
         const [nextPrices, nextStock] = await Promise.all([getPrices(variantIds), getAvailabilities(variantIds)]);
         if (cancelled) {
@@ -63,7 +55,8 @@ export function ProductDetail({ slug }: { slug: string }) {
         setReady(true);
       } catch (caught) {
         if (!cancelled) {
-          setError(caught instanceof ApiError ? caught.message : "The product could not be loaded.");
+          const missing = caught instanceof ApiError && caught.status === 404;
+          setError(missing ? "That product is not on the shelf." : caught instanceof ApiError ? caught.message : "The product could not be loaded.");
           setReady(true);
         }
       }
@@ -142,7 +135,7 @@ export function ProductDetail({ slug }: { slug: string }) {
             <>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
-                src={productPhoto(product.name, product.imageUrl, category)}
+                src={productPhoto(product.name, product.imageUrl, category, "full")}
                 alt={product.name}
                 className="h-[22rem] w-full object-cover sm:h-[28rem]"
               />
@@ -217,6 +210,8 @@ export function ProductDetail({ slug }: { slug: string }) {
                 <img
                   src={productPhoto(item.productName, item.imageUrl, item.categoryName)}
                   alt=""
+                  loading="lazy"
+                  decoding="async"
                   className="h-14 w-14 rounded-lg object-cover"
                 />
                 <div>

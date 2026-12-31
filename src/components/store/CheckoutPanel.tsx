@@ -8,7 +8,7 @@ import {
   checkCodEligibility,
   getCart,
   listAddresses,
-  listProducts,
+  listProductsByIds,
   placeOrder,
   type Cart,
   type CodEligibility,
@@ -54,7 +54,8 @@ export function CheckoutPanel() {
     setAuthReady(true);
     setError(null);
     try {
-      const [nextCart, nextAddresses, products] = await Promise.all([getCart(), listAddresses(), listProducts()]);
+      const [nextCart, nextAddresses] = await Promise.all([getCart(), listAddresses()]);
+      const products = await listProductsByIds(nextCart.items.map((item) => item.productId).filter((id): id is string => Boolean(id)));
       setCart(nextCart);
       setAddresses(nextAddresses);
       setComboItems(comboItemsByProduct(products));

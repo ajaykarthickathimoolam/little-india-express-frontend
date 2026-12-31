@@ -382,6 +382,8 @@ export function ComboAdmin() {
                         <img
                           src={productPhoto(product.name, product.imageUrl, category)}
                           alt=""
+                          loading="lazy"
+                          decoding="async"
                           className="h-20 w-20 shrink-0 rounded-xl object-cover"
                         />
                         <div className="min-w-0 flex-1">
@@ -495,6 +497,8 @@ export function ComboAdmin() {
                           <img
                             src={productPhoto(item.productName, item.imageUrl, item.categoryName)}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="h-11 w-11 rounded-lg object-cover"
                           />
                           <div className="min-w-0 flex-1">

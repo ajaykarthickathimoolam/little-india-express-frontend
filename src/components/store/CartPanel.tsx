@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { ApiError, changeCartQuantity, getCart, listProducts, removeCartItems, removeFromCart, type Cart, type ComboItem } from "@/lib/api";
+import { ApiError, changeCartQuantity, getCart, listProductsByIds, removeCartItems, removeFromCart, type Cart, type ComboItem } from "@/lib/api";
 import { QtyStepper } from "@/components/ui/QtyStepper";
 import { signInHref } from "@/lib/auth-redirect";
 import { notifyCartChanged } from "@/lib/cart-events";
@@ -42,7 +42,8 @@ export function CartPanel() {
     setAuthReady(true);
     setError(null);
     try {
-      const [next, products] = await Promise.all([getCart(), listProducts()]);
+      const next = await getCart();
+      const products = await listProductsByIds(next.items.map((item) => item.productId).filter((id): id is string => Boolean(id)));
       setCart(next);
       setComboItems(comboItemsByProduct(products));
       setSelected((current) => new Set([...current].filter((id) => next.items.some((item) => item.variantId === id))));

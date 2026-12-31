@@ -8,6 +8,7 @@ import {
   getAvailabilities,
   getPrices,
   listCategories,
+  listProductNames,
   listProducts,
   type Category,
   type Product,
@@ -30,6 +31,8 @@ export function HomeSections() {
   const router = useRouter();
   const [categories, setCategories] = useState<Category[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
+  const [comboProducts, setComboProducts] = useState<Product[]>([]);
+  const [brands, setBrands] = useState<string[]>([]);
   const [prices, setPrices] = useState<Map<string, VariantPrice>>(new Map());
   const [stock, setStock] = useState<Map<string, StockAvailability>>(new Map());
   const [error, setError] = useState<string | null>(null);
@@ -41,14 +44,23 @@ export function HomeSections() {
     let cancelled = false;
     async function load() {
       try {
-        const [nextCategories, nextProducts] = await Promise.all([listCategories(), listProducts()]);
+        const [nextCategories, featuredPage, names] = await Promise.all([
+          listCategories(),
+          listProducts({ size: 48 }),
+          listProductNames(),
+        ]);
+        const comboSlug = nextCategories.find(isComboCategory)?.slug;
+        const comboPage = comboSlug ? await listProducts({ category: comboSlug, size: 24 }) : { items: [] as Product[] };
+        const nextProducts = [...featuredPage.items, ...comboPage.items];
         const variantIds = nextProducts.flatMap((product) => product.variants.map((item) => item.variantId));
         const [nextPrices, nextStock] = await Promise.all([getPrices(variantIds), getAvailabilities(variantIds)]);
         if (cancelled) {
           return;
         }
         setCategories(nextCategories);
-        setProducts(nextProducts);
+        setProducts(featuredPage.items);
+        setComboProducts(comboPage.items);
+        setBrands(brandsInCatalogue(names));
         setPrices(new Map(nextPrices.map((price) => [price.variantId, price])));
         setStock(new Map(nextStock.map((item) => [item.variantId, item])));
       } catch (caught) {
@@ -68,17 +80,11 @@ export function HomeSections() {
   }, []);
 
   const categoryName = new Map(categories.map((category) => [category.categoryId, category.name]));
-  const comboCategoryIds = useMemo(
-    () => new Set(categories.filter(isComboCategory).map((category) => category.categoryId)),
-    [categories],
-  );
-  const comboProducts = products.filter((product) => comboCategoryIds.has(product.categoryId));
   const featured = useMemo(() => {
     const sale = products.filter((product) => productOnSale(product, prices));
     const rest = products.filter((product) => !productOnSale(product, prices));
     return [...sale, ...rest].slice(0, 8);
   }, [products, prices]);
-  const brands = useMemo(() => brandsInCatalogue(products), [products]);
   const comboSlug = categories.find(isComboCategory)?.slug;
 
   async function onAdd(variantId: string, productName: string, label: string) {
@@ -103,7 +109,7 @@ export function HomeSections() {
 
   return (
     <div className="flex flex-col">
-      <SpecialOffers products={products} categories={categories} />
+      <SpecialOffers categories={categories} />
       <section className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:px-8">
         <div className="flex items-end justify-between gap-4">
           <div>

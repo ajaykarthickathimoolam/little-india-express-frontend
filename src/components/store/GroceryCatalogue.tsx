@@ -8,7 +8,9 @@ import {
   getAvailabilities,
   getPrices,
   listCategories,
+  listAllProducts,
   listProducts,
+  searchAllProducts,
   searchProducts,
   type Category,
   type Product,
@@ -20,13 +22,19 @@ import { notifyCartChanged, openBasket } from "@/lib/cart-events";
 import { readSession } from "@/lib/session";
 import { ProductCard } from "@/components/store/ProductCard";
 import { ProductGridSkeleton } from "@/components/ui/Skeleton";
+import { Pager } from "@/components/ui/Pager";
 import { productOnSale } from "@/lib/sale-price";
 import { useRouter } from "next/navigation";
+
+const PAGE_SIZE = 24;
 
 type Shelf = {
   products: Product[];
   prices: Map<string, VariantPrice>;
   stock: Map<string, StockAvailability>;
+  page: number;
+  total: number;
+  totalPages: number;
 };
 
 export function GroceryCatalogue({
@@ -44,6 +52,7 @@ export function GroceryCatalogue({
   const [selected, setSelected] = useState<string | null>(initialCategory);
   const [query, setQuery] = useState(initialQuery);
   const [shelf, setShelf] = useState<Shelf | null>(null);
+  const [page, setPage] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
@@ -74,36 +83,76 @@ export function GroceryCatalogue({
   }, [initialQuery]);
 
   useEffect(() => {
+    setPage(0);
+  }, [query, selected, saleOnly]);
+
+  useEffect(() => {
     let cancelled = false;
     const handle = window.setTimeout(() => {
       setShelf(null);
       setError(null);
       async function load() {
         const needle = query.trim();
-        let products: Product[];
-        try {
-          products = needle
-            ? await searchProducts(needle, selected ?? undefined)
-            : await listProducts(selected ?? undefined);
-        } catch {
-          products = await listProducts(selected ?? undefined);
-          if (needle) {
-            const lowered = needle.toLowerCase();
-            products = products.filter((product) => {
-              const haystack = `${product.name} ${product.description ?? ""} ${product.variants.map((item) => `${item.sku} ${item.label}`).join(" ")}`.toLowerCase();
-              return haystack.includes(lowered);
-            });
+        let products: Product[] = [];
+        let total = 0;
+        let totalPages = 0;
+        if (saleOnly) {
+          try {
+            products = needle
+              ? await searchAllProducts(needle, selected ?? undefined)
+              : await listAllProducts(selected ?? undefined);
+          } catch {
+            products = await listAllProducts(selected ?? undefined);
+            if (needle) {
+              const lowered = needle.toLowerCase();
+              products = products.filter((product) => {
+                const haystack = `${product.name} ${product.description ?? ""} ${product.variants.map((item) => `${item.sku} ${item.label}`).join(" ")}`.toLowerCase();
+                return haystack.includes(lowered);
+              });
+            }
+          }
+        } else {
+          try {
+            const result = needle
+              ? await searchProducts(needle, selected ?? undefined, page, PAGE_SIZE)
+              : await listProducts({ category: selected, page, size: PAGE_SIZE });
+            products = result.items;
+            total = result.total;
+            totalPages = result.totalPages;
+          } catch {
+            const result = await listProducts({ category: selected, page, size: PAGE_SIZE });
+            products = result.items;
+            total = result.total;
+            totalPages = result.totalPages;
+            if (needle) {
+              const lowered = needle.toLowerCase();
+              products = products.filter((product) => {
+                const haystack = `${product.name} ${product.description ?? ""} ${product.variants.map((item) => `${item.sku} ${item.label}`).join(" ")}`.toLowerCase();
+                return haystack.includes(lowered);
+              });
+            }
           }
         }
         const variantIds = products.flatMap((product) => product.variants.map((item) => item.variantId));
         const [prices, stock] = await Promise.all([getPrices(variantIds), getAvailabilities(variantIds)]);
         const priceMap = new Map(prices.map((price) => [price.variantId, price]));
         const saleProducts = saleOnly ? products.filter((product) => productOnSale(product, priceMap)) : products;
+        const visibleSource = saleOnly && saleProducts.length === 0 ? products : saleProducts;
+        const paged = saleOnly
+          ? visibleSource.slice(page * PAGE_SIZE, page * PAGE_SIZE + PAGE_SIZE)
+          : visibleSource;
+        if (saleOnly) {
+          total = visibleSource.length;
+          totalPages = Math.max(1, Math.ceil(visibleSource.length / PAGE_SIZE));
+        }
         if (!cancelled) {
           setShelf({
-            products: saleOnly && saleProducts.length === 0 ? products : saleProducts,
+            products: paged,
             prices: priceMap,
             stock: new Map(stock.map((item) => [item.variantId, item])),
+            page,
+            total,
+            totalPages,
           });
         }
       }
@@ -117,7 +166,7 @@ export function GroceryCatalogue({
       cancelled = true;
       window.clearTimeout(handle);
     };
-  }, [query, selected, saleOnly]);
+  }, [query, selected, saleOnly, page]);
 
   const categoryName = useMemo(
     () => new Map(categories.map((category) => [category.categoryId, category.name])),
@@ -190,19 +239,29 @@ export function GroceryCatalogue({
         )}
 
         {shelf && visible.length > 0 && (
-          <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
-            {visible.map((product) => (
-              <ProductCard
-                key={product.productId}
-                product={product}
-                category={categoryName.get(product.categoryId) ?? "Pantry"}
-                prices={shelf.prices}
-                stock={shelf.stock}
-                adding={adding}
-                onAdd={onAdd}
-              />
-            ))}
-          </ul>
+          <>
+            <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3 xl:grid-cols-4">
+              {visible.map((product) => (
+                <ProductCard
+                  key={product.productId}
+                  product={product}
+                  category={categoryName.get(product.categoryId) ?? "Pantry"}
+                  prices={shelf.prices}
+                  stock={shelf.stock}
+                  adding={adding}
+                  onAdd={onAdd}
+                />
+              ))}
+            </ul>
+            <Pager
+              page={shelf.page}
+              totalPages={shelf.totalPages}
+              total={shelf.total}
+              pageSize={PAGE_SIZE}
+              onPage={setPage}
+              label="Product pages"
+            />
+          </>
         )}
       </div>
     </div>

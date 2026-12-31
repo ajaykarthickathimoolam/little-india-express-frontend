@@ -479,6 +479,8 @@ export function OfferAdmin() {
                           <img
                             src={productPhoto(product.name, product.imageUrl, categoryName.get(product.categoryId))}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="h-9 w-9 shrink-0 rounded-lg object-cover"
                           />
                           <span className="min-w-0 flex-1">
@@ -514,6 +516,8 @@ export function OfferAdmin() {
                           <img
                             src={productPhoto(product?.name ?? item.title, product?.imageUrl, product ? categoryName.get(product.categoryId) : null)}
                             alt=""
+                            loading="lazy"
+                            decoding="async"
                             className="h-12 w-12 shrink-0 rounded-lg object-cover"
                           />
                           <div className="min-w-0 flex-1">

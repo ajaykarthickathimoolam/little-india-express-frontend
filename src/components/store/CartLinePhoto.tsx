@@ -24,7 +24,7 @@ export function CartLinePhoto({
   }
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={productPhoto(name, imageUrl)} alt="" className={`${className} object-cover`} />
+    <img src={productPhoto(name, imageUrl)} alt="" loading="lazy" decoding="async" className={`${className} object-cover`} />
   );
 }
 

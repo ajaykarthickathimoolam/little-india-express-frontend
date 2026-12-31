@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useState } from "react";
-import { changeCartQuantity, getCart, listProducts, removeCartItems, removeFromCart, type Cart, type ComboItem } from "@/lib/api";
+import { changeCartQuantity, getCart, listProductsByIds, removeCartItems, removeFromCart, type Cart, type ComboItem } from "@/lib/api";
 import { signInHref } from "@/lib/auth-redirect";
 import { notifyCartChanged, onCartChanged, onOpenBasket } from "@/lib/cart-events";
 import { formatCents } from "@/lib/money";
@@ -24,7 +24,8 @@ export function BasketDrawer() {
       return;
     }
     try {
-      const [next, products] = await Promise.all([getCart(), listProducts()]);
+      const next = await getCart();
+      const products = await listProductsByIds(next.items.map((item) => item.productId).filter((id): id is string => Boolean(id)));
       setCart(next);
       setComboItems(comboItemsByProduct(products));
       setSelected((current) => new Set([...current].filter((id) => next.items.some((item) => item.variantId === id))));
