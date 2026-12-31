@@ -245,3 +245,36 @@ body {
 .admin-shell .font-label {
   font-family: var(--font-sans), ui-sans-serif, system-ui, sans-serif;
 }
+
+.offer-snap-track {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  padding: 8px 8% 12px;
+  scrollbar-width: none;
+  cursor: grab;
+  touch-action: pan-x;
+}
+
+.offer-snap-track::-webkit-scrollbar {
+  display: none;
+}
+
+.offer-snap-track.is-dragging {
+  cursor: grabbing;
+  scroll-snap-type: none;
+}
+
+.offer-snap-slide {
+  flex: 0 0 100%;
+  scroll-snap-align: center;
+  box-sizing: border-box;
+  user-select: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .offer-snap-track {
+    scroll-behavior: auto;
+  }
+}
