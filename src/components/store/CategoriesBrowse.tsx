@@ -2,29 +2,23 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { listCategories, listProducts, type Category } from "@/lib/api";
+import { listCategories, type Category } from "@/lib/api";
 import { categoryPhoto } from "@/lib/product-images";
 import { CategoryGridSkeleton } from "@/components/ui/Skeleton";
 
 export function CategoriesBrowse() {
   const [categories, setCategories] = useState<Category[]>([]);
-  const [counts, setCounts] = useState<Map<string, number>>(new Map());
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([listCategories(), listProducts()])
-      .then(([nextCategories, products]) => {
+    listCategories()
+      .then((nextCategories) => {
         if (cancelled) {
           return;
         }
         setCategories(nextCategories);
-        const nextCounts = new Map<string, number>();
-        for (const product of products) {
-          nextCounts.set(product.categoryId, (nextCounts.get(product.categoryId) ?? 0) + 1);
-        }
-        setCounts(nextCounts);
       })
       .catch(() => {
         if (!cancelled) {
@@ -58,7 +52,7 @@ export function CategoriesBrowse() {
       {ready && (
         <ul className="grid grid-cols-2 gap-6 sm:grid-cols-3 md:grid-cols-4">
           {categories.map((category) => {
-            const count = counts.get(category.categoryId) ?? 0;
+            const count = category.productCount ?? 0;
             return (
               <li key={category.categoryId}>
                 <Link

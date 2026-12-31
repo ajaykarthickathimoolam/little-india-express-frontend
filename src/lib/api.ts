@@ -124,6 +124,21 @@ export type Category = {
   categoryId: string;
   name: string;
   slug: string;
+  productCount?: number;
+};
+
+export type ProductPage = {
+  items: Product[];
+  page: number;
+  size: number;
+  total: number;
+  totalPages: number;
+};
+
+export type ProductListOptions = {
+  category?: string | null;
+  page?: number;
+  size?: number;
 };
 
 export type ProductVariant = {
@@ -299,42 +314,96 @@ function idsQuery(variantIds: string[]) {
   return new URLSearchParams({ variantIds: variantIds.join(",") }).toString();
 }
 
+// Tomcat rejects request lines around 8KB. 200 UUIDs in a GET query exceed that.
+const VARIANT_ID_BATCH = 50;
+
+async function getByVariantIds<T>(path: string, variantIds: string[]) {
+  const ids = [...new Set(variantIds)];
+  const batches: Promise<T[]>[] = [];
+  for (let index = 0; index < ids.length; index += VARIANT_ID_BATCH) {
+    const chunk = ids.slice(index, index + VARIANT_ID_BATCH);
+    batches.push(request<T[]>(`${path}?${idsQuery(chunk)}`));
+  }
+  return (await Promise.all(batches)).flat();
+}
+
 export function listCategories() {
   return request<Category[]>("/v1/catalogue/categories");
 }
 
-export function listProducts(categorySlug?: string) {
-  const query = categorySlug ? `?${new URLSearchParams({ category: categorySlug })}` : "";
-  return request<Product[]>(`/v1/catalogue/products${query}`);
-}
-
-export function searchProducts(query: string, categorySlug?: string) {
+function cataloguePageQuery(options: ProductListOptions = {}, query?: string) {
   const params = new URLSearchParams();
-  if (query.trim()) {
+  if (query?.trim()) {
     params.set("q", query.trim());
   }
-  if (categorySlug) {
-    params.set("category", categorySlug);
+  if (options.category) {
+    params.set("category", options.category);
   }
-  const suffix = params.toString() ? `?${params}` : "";
-  return request<Product[]>(`/v1/catalogue/search${suffix}`);
+  params.set("page", String(options.page ?? 0));
+  params.set("size", String(options.size ?? 24));
+  return params.toString();
+}
+
+export function listProducts(categoryOrOptions?: string | ProductListOptions) {
+  const options = typeof categoryOrOptions === "string" ? { category: categoryOrOptions } : categoryOrOptions ?? {};
+  return request<ProductPage>(`/v1/catalogue/products?${cataloguePageQuery(options)}`);
+}
+
+export async function listAllProducts(category?: string | null) {
+  const first = await listProducts({ category, page: 0, size: 48 });
+  const items = [...first.items];
+  for (let page = 1; page < first.totalPages; page += 1) {
+    const next = await listProducts({ category, page, size: 48 });
+    items.push(...next.items);
+  }
+  return items;
+}
+
+export function searchProducts(query: string, categorySlug?: string, page = 0, size = 24) {
+  return request<ProductPage>(`/v1/catalogue/search?${cataloguePageQuery({ category: categorySlug, page, size }, query)}`);
+}
+
+export async function searchAllProducts(query: string, categorySlug?: string) {
+  const first = await searchProducts(query, categorySlug, 0, 48);
+  const items = [...first.items];
+  for (let page = 1; page < first.totalPages; page += 1) {
+    const next = await searchProducts(query, categorySlug, page, 48);
+    items.push(...next.items);
+  }
+  return items;
+}
+
+export function getProductBySlug(slug: string) {
+  return request<Product>(`/v1/catalogue/products/slug/${encodeURIComponent(slug)}`);
+}
+
+export function listProductNames() {
+  return request<string[]>("/v1/catalogue/product-names");
+}
+
+export async function listProductsByIds(productIds: string[]) {
+  const ids = [...new Set(productIds.filter(Boolean))];
+  if (ids.length === 0) {
+    return [] as Product[];
+  }
+  const batches: Promise<Product[]>[] = [];
+  for (let index = 0; index < ids.length; index += VARIANT_ID_BATCH) {
+    const chunk = ids.slice(index, index + VARIANT_ID_BATCH);
+    batches.push(request<Product[]>(`/v1/catalogue/products/lookup?${new URLSearchParams({ productIds: chunk.join(",") })}`));
+  }
+  return (await Promise.all(batches)).flat();
 }
 
 export function getPrices(variantIds: string[]) {
   if (variantIds.length === 0) {
     return Promise.resolve([] as VariantPrice[]);
   }
-  return request<VariantPrice[]>(`/v1/pricing/prices?${idsQuery(variantIds)}`);
+  return getByVariantIds<VariantPrice>("/v1/pricing/prices", variantIds);
 }
 
 /** Regular prices for admin screens, without live offer discounts. */
-export async function adminGetPrices(variantIds: string[]) {
-  const ids = [...new Set(variantIds)];
-  const prices: VariantPrice[] = [];
-  for (let index = 0; index < ids.length; index += 200) {
-    prices.push(...(await request<VariantPrice[]>(`/v1/admin/pricing/prices?${idsQuery(ids.slice(index, index + 200))}`)));
-  }
-  return prices;
+export function adminGetPrices(variantIds: string[]) {
+  return getByVariantIds<VariantPrice>("/v1/admin/pricing/prices", variantIds);
 }
 
 export type OfferStatus = "SCHEDULED" | "LIVE" | "EXPIRED" | "DISABLED";
@@ -419,13 +488,7 @@ export async function getAvailabilities(variantIds: string[]) {
   if (variantIds.length === 0) {
     return [] as StockAvailability[];
   }
-  const chunkSize = 200;
-  const stock: StockAvailability[] = [];
-  for (let index = 0; index < variantIds.length; index += chunkSize) {
-    const chunk = variantIds.slice(index, index + chunkSize);
-    stock.push(...(await request<StockAvailability[]>(`/v1/inventory/availability?${idsQuery(chunk)}`)));
-  }
-  return stock;
+  return getByVariantIds<StockAvailability>("/v1/inventory/availability", variantIds);
 }
 
 export function createCategory(name: string) {
@@ -448,6 +511,15 @@ export function createProduct(input: ProductInput) {
       description: input.description || null,
       imageUrl: input.imageUrl || null,
     }),
+  });
+}
+
+export function uploadProductImage(productId: string, image: File) {
+  const body = new FormData();
+  body.append("image", image);
+  return request<Product>(`/v1/admin/catalogue/products/${productId}/image`, {
+    method: "POST",
+    body,
   });
 }
 

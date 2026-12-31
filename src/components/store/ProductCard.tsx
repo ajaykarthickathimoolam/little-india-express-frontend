@@ -43,6 +43,8 @@ export function ProductCard({
             <img
               src={productPhoto(product.name, product.imageUrl, category)}
               alt={product.name}
+              loading="lazy"
+              decoding="async"
               className="h-full w-full object-cover"
             />
           </>

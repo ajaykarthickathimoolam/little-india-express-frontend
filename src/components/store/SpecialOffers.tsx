@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { listActiveOffers, offerBannerUrl, type Category, type OfferCampaign, type OfferItem, type Product } from "@/lib/api";
+import { listActiveOffers, listProductsByIds, offerBannerUrl, type Category, type OfferCampaign, type OfferItem, type Product } from "@/lib/api";
 import { formatCents } from "@/lib/money";
 import { productPhoto } from "@/lib/product-images";
 import { ComboFan } from "@/components/store/ComboFan";
@@ -15,8 +15,9 @@ function endsOn(value: string) {
   return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 }
 
-export function SpecialOffers({ products, categories }: { products: Product[]; categories: Category[] }) {
+export function SpecialOffers({ categories }: { categories: Category[] }) {
   const [campaigns, setCampaigns] = useState<OfferCampaign[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const [reduceMotion, setReduceMotion] = useState(false);
@@ -30,9 +31,15 @@ export function SpecialOffers({ products, categories }: { products: Product[]; c
   useEffect(() => {
     let cancelled = false;
     listActiveOffers()
-      .then((next) => {
+      .then(async (next) => {
+        if (cancelled) {
+          return;
+        }
+        setCampaigns(next);
+        const ids = next.flatMap((campaign) => campaign.items.map((item) => item.productId));
+        const nextProducts = await listProductsByIds(ids);
         if (!cancelled) {
-          setCampaigns(next);
+          setProducts(nextProducts);
         }
       })
       .catch(() => {

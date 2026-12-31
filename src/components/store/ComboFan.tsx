@@ -46,8 +46,10 @@ export function ComboFan({ items, size = "card" }: ComboFanProps) {
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={productPhoto(item.productName, item.imageUrl, item.categoryName)}
+              src={productPhoto(item.productName, item.imageUrl, item.categoryName, detail ? "full" : "thumb")}
               alt=""
+              loading="lazy"
+              decoding="async"
               className={`w-full object-cover ${detail ? "h-[11.2rem] sm:h-[14.2rem]" : "h-full"}`}
             />
             {detail && (
