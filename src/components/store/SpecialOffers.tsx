@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { listActiveOffers, offerBannerUrl, type Category, type OfferCampaign, type OfferItem, type Product } from "@/lib/api";
 import { formatCents } from "@/lib/money";
 import { productPhoto } from "@/lib/product-images";
@@ -9,6 +9,7 @@ import { ComboFan } from "@/components/store/ComboFan";
 
 const MAX_CARDS = 4;
 const MAX_TIMER = 2_147_000_000;
+const AUTOPLAY_MS = 3000;
 
 function endsOn(value: string) {
   return new Date(value).toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
@@ -16,6 +17,15 @@ function endsOn(value: string) {
 
 export function SpecialOffers({ products, categories }: { products: Product[]; categories: Category[] }) {
   const [campaigns, setCampaigns] = useState<OfferCampaign[]>([]);
+  const [index, setIndex] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const slideRefs = useRef<(HTMLDivElement | null)[]>([]);
+  const indexRef = useRef(0);
+  const liveCountRef = useRef(0);
+  const reduceMotionRef = useRef(false);
+  const dragRef = useRef<{ startX: number; moved: boolean } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,19 +56,157 @@ export function SpecialOffers({ products, categories }: { products: Product[]; c
     return () => window.clearTimeout(timer);
   }, [campaigns]);
 
-  const live = [...campaigns].sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
-  const featured = live[0];
-  const allItems = live.flatMap((campaign) => campaign.items);
-  if (!featured || allItems.length === 0) {
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const sync = () => setReduceMotion(media.matches);
+    sync();
+    media.addEventListener("change", sync);
+    return () => media.removeEventListener("change", sync);
+  }, []);
+
+  const live = [...campaigns]
+    .filter((campaign) => campaign.items.length > 0)
+    .sort((a, b) => new Date(b.startsAt).getTime() - new Date(a.startsAt).getTime());
+
+  liveCountRef.current = live.length;
+  reduceMotionRef.current = reduceMotion;
+
+  useEffect(() => {
+    setIndex((current) => (live.length === 0 ? 0 : current % live.length));
+  }, [live.length]);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  function go(next: number) {
+    const track = trackRef.current;
+    const slide = slideRefs.current[next];
+    if (!track || !slide || liveCountRef.current === 0) {
+      return;
+    }
+    const left = slide.offsetLeft - track.offsetLeft - (track.clientWidth - slide.offsetWidth) / 2;
+    track.scrollTo({ left, behavior: reduceMotionRef.current ? "auto" : "smooth" });
+  }
+
+  function paint() {
+    const track = trackRef.current;
+    if (!track) {
+      return;
+    }
+    const mid = track.getBoundingClientRect().left + track.clientWidth / 2;
+    let nearest = indexRef.current;
+    slideRefs.current.forEach((slide, slideIndex) => {
+      if (!slide) {
+        return;
+      }
+      const rect = slide.getBoundingClientRect();
+      const dist = Math.min(Math.abs(rect.left + rect.width / 2 - mid) / rect.width, 1);
+      slide.style.transform = `scale(${1 - dist * 0.12})`;
+      slide.style.opacity = String(1 - dist * 0.4);
+      if (dist < 0.5) {
+        nearest = slideIndex;
+      }
+    });
+    if (nearest !== indexRef.current) {
+      indexRef.current = nearest;
+      setIndex(nearest);
+    }
+  }
+
+  useEffect(() => {
+    if (live.length < 2) {
+      return;
+    }
+    paint();
+    const onResize = () => paint();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+    // Paint the snap track after the live slides mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.length]);
+
+  useEffect(() => {
+    if (live.length < 2 || paused || reduceMotion) {
+      return;
+    }
+    const timer = window.setInterval(() => {
+      go((indexRef.current + 1) % liveCountRef.current);
+    }, AUTOPLAY_MS);
+    return () => window.clearInterval(timer);
+    // Autoplay uses refs so the interval always sees the latest track.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.length, paused, reduceMotion]);
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track || live.length < 2) {
+      return;
+    }
+
+    const onPointerDown = (event: PointerEvent) => {
+      setPaused(true);
+      if (event.pointerType === "mouse") {
+        dragRef.current = { startX: event.clientX, moved: false };
+        track.classList.add("is-dragging");
+      }
+    };
+
+    const onPointerMove = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      if (!drag) {
+        return;
+      }
+      const dx = event.clientX - drag.startX;
+      if (Math.abs(dx) > 4) {
+        drag.moved = true;
+        track.scrollLeft -= event.movementX;
+      }
+    };
+
+    const onPointerUp = (event: PointerEvent) => {
+      const drag = dragRef.current;
+      track.classList.remove("is-dragging");
+      if (drag) {
+        const dx = event.clientX - drag.startX;
+        if (Math.abs(dx) > 40) {
+          go(Math.max(0, Math.min(liveCountRef.current - 1, indexRef.current - Math.sign(dx))));
+        } else if (drag.moved) {
+          go(indexRef.current);
+        }
+        dragRef.current = null;
+      }
+      setPaused(false);
+    };
+
+    track.addEventListener("pointerdown", onPointerDown);
+    window.addEventListener("pointermove", onPointerMove);
+    window.addEventListener("pointerup", onPointerUp);
+    track.addEventListener("pointercancel", onPointerUp);
+    track.addEventListener("scroll", paint, { passive: true });
+    return () => {
+      track.removeEventListener("pointerdown", onPointerDown);
+      window.removeEventListener("pointermove", onPointerMove);
+      window.removeEventListener("pointerup", onPointerUp);
+      track.removeEventListener("pointercancel", onPointerUp);
+      track.removeEventListener("scroll", paint);
+    };
+    // Drag and snap follow the current live slides.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [live.length]);
+
+  if (live.length === 0) {
     return null;
   }
-  const cards = allItems.slice(0, MAX_CARDS);
-  const best = Math.max(...allItems.map((item) => item.discountPercent));
+
+  const active = live[Math.min(index, live.length - 1)];
+  const cards = active.items.slice(0, MAX_CARDS);
   const productById = new Map(products.map((product) => [product.productId, product]));
   const categoryName = new Map(categories.map((category) => [category.categoryId, category.name]));
+  const many = live.length > 1;
 
   return (
-    <section id="special-offers" aria-labelledby="special-offers-heading" className="scroll-mt-24 bg-[linear-gradient(180deg,#fff1e0_0%,#ffffff_45%,#eef7ec_100%)]">
+    <section id="special-offers" aria-labelledby="special-offers-heading" className="scroll-mt-24 overflow-x-clip bg-[linear-gradient(180deg,#fff1e0_0%,#ffffff_45%,#eef7ec_100%)]">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-4 py-8 sm:gap-7 sm:px-8 sm:py-12">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
@@ -77,63 +225,55 @@ export function SpecialOffers({ products, categories }: { products: Product[]; c
           </Link>
         </div>
 
-        <div className="relative overflow-hidden rounded-2xl bg-saffron shadow-card sm:rounded-3xl">
-          <div className="flex h-2" aria-hidden="true">
-            <span className="flex-1 bg-saffron" />
-            <span className="flex-1 bg-white" />
-            <span className="flex-1 bg-india-green" />
-          </div>
-          <div className="relative flex flex-col md:min-h-[340px] md:flex-row md:items-center">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={offerBannerUrl(featured.bannerId)}
-              alt=""
-              className="h-44 w-full object-cover sm:h-60 md:absolute md:inset-0 md:h-full"
-            />
-            <div
-              className="pointer-events-none absolute inset-0 hidden md:block md:bg-[linear-gradient(90deg,#ffb35c_0%,#ffc98a_40%,rgba(255,214,160,0.92)_54%,rgba(255,214,160,0)_76%)]"
-              aria-hidden="true"
-            />
-            <div className="relative flex flex-col gap-3 bg-[linear-gradient(135deg,#ffb35c_0%,#ffd9a8_70%,#fff4e6_100%)] px-5 py-6 md:max-w-[58%] md:bg-none md:px-10 md:py-10">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-white px-3 py-1 font-label text-label-sm uppercase tracking-[0.14em] text-navy shadow-soft">
-                  Mega Sale
-                </span>
-                <span className="inline-flex items-center gap-1 rounded-full bg-white/90 px-3 py-1 font-label text-label-md text-navy">
-                  <span className="material-symbols-outlined text-[1rem]" aria-hidden="true">
-                    schedule
-                  </span>
-                  Ends {endsOn(featured.endsAt)}
-                </span>
+        <div
+          className="relative"
+          role={many ? "region" : undefined}
+          aria-roledescription={many ? "carousel" : undefined}
+          aria-label={many ? "Special offer banners" : undefined}
+        >
+          {many ? (
+            <>
+              <div ref={trackRef} className="offer-snap-track">
+                {live.map((campaign, slide) => (
+                  <div
+                    key={campaign.campaignId}
+                    ref={(node) => {
+                      slideRefs.current[slide] = node;
+                    }}
+                    className="offer-snap-slide"
+                  >
+                    <OfferBanner campaign={campaign} />
+                  </div>
+                ))}
               </div>
-              <h3 className="break-words font-display text-[26px] font-bold leading-[1.1] tracking-tight text-navy sm:text-[36px] lg:text-[44px]">
-                {featured.title}
-              </h3>
-              <p className="max-w-md font-body text-body-md text-navy sm:text-body-lg">
-                {featured.subtitle || "Big savings on everyday Indian groceries, for a limited time only."}
+              <div className="mt-1 flex items-center justify-center gap-1.5" role="tablist" aria-label="Offer banners">
+                {live.map((campaign, slide) => (
+                  <button
+                    key={campaign.campaignId}
+                    type="button"
+                    role="tab"
+                    aria-selected={slide === index}
+                    aria-label={`Show ${campaign.title}`}
+                    onClick={() => go(slide)}
+                    className={`h-2 rounded-full transition-[width] duration-300 ${
+                      slide === index ? "w-6 bg-navy" : "w-2 bg-navy/30 hover:bg-navy/50"
+                    }`}
+                  />
+                ))}
+              </div>
+              <p className="sr-only" aria-live="polite">
+                {active.title}
               </p>
-              <div className="mt-1 flex flex-wrap items-center gap-3">
-                <span className="inline-flex items-baseline gap-1.5 rounded-xl border-2 border-white bg-white px-4 py-2 text-navy shadow-soft ring-2 ring-india-green">
-                  <span className="font-label text-label-md uppercase">Up to</span>
-                  <span className="font-display text-[26px] font-bold leading-none sm:text-[32px]">{best}%</span>
-                  <span className="font-label text-label-md uppercase">off</span>
-                </span>
-                <Link
-                  href="/offers"
-                  className="inline-flex items-center justify-center gap-2 rounded-md bg-navy px-6 py-3 font-label text-label-lg text-white transition hover:bg-navy-deep"
-                >
-                  Shop Now
-                  <span aria-hidden="true">→</span>
-                </Link>
-              </div>
-            </div>
-          </div>
+            </>
+          ) : (
+            <OfferBanner campaign={active} />
+          )}
         </div>
 
         <ul className={`grid grid-cols-2 gap-3 sm:gap-5 ${cards.length === 3 ? "lg:grid-cols-3" : "lg:grid-cols-4"}`}>
           {cards.map((item) => (
             <OfferCard
-              key={item.productId}
+              key={`${active.campaignId}-${item.productId}`}
               item={item}
               product={productById.get(item.productId)}
               category={item.categoryId ? categoryName.get(item.categoryId) : undefined}
@@ -142,6 +282,42 @@ export function SpecialOffers({ products, categories }: { products: Product[]; c
         </ul>
       </div>
     </section>
+  );
+}
+
+function OfferBanner({ campaign }: { campaign: OfferCampaign }) {
+  const best = Math.max(...campaign.items.map((item) => item.discountPercent));
+
+  return (
+    <article className="relative overflow-hidden rounded-[18px] bg-navy shadow-card" aria-labelledby={`offer-${campaign.campaignId}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={offerBannerUrl(campaign.bannerId)}
+        alt={campaign.title}
+        className="block h-auto w-full"
+        draggable={false}
+      />
+      <div className="flex flex-wrap items-end justify-between gap-3 bg-navy px-4 py-3 text-white sm:px-5">
+        <div className="min-w-0">
+          <p className="font-label text-label-sm uppercase tracking-[0.14em] text-saffron">
+            Up to {best}% off · Ends {endsOn(campaign.endsAt)}
+          </p>
+          <h3 id={`offer-${campaign.campaignId}`} className="mt-1 truncate font-display text-[20px] font-bold leading-tight sm:text-[26px]">
+            {campaign.title}
+          </h3>
+          <p className="mt-0.5 truncate font-body text-body-sm text-white/80 sm:text-body-md">
+            {campaign.subtitle || "Big savings on everyday Indian groceries, for a limited time only."}
+          </p>
+        </div>
+        <Link
+          href="/offers"
+          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-md bg-saffron px-4 py-2 font-label text-label-md text-navy transition hover:bg-[#ffb35c] sm:px-5 sm:text-label-lg"
+        >
+          Shop Now
+          <span aria-hidden="true">→</span>
+        </Link>
+      </div>
+    </article>
   );
 }
 
